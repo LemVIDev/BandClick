@@ -1,0 +1,89 @@
+// BandClick server: serves index.html and relays sessions over WebSocket.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 8080;
+const PAGE = path.join(__dirname, 'index.html');
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') { res.writeHead(200); return res.end('ok'); }
+  fs.readFile(PAGE, (err, data) => {
+    if (err) { res.writeHead(500); return res.end('index.html missing'); }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+});
+
+const wss = new WebSocketServer({ server });
+const sessions = new Map(); // code -> { host, members:Set }
+
+const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const count = (s) => 1 + s.members.size;
+const newCode = () => {
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+    if (!sessions.has(c)) return c;
+  }
+};
+function everyone(s, o, except) {
+  [s.host, ...s.members].forEach((w) => { if (w !== except) send(w, o); });
+}
+function drop(ws) {
+  const s = sessions.get(ws.code);
+  if (!s) return;
+  if (s.host === ws) {
+    s.members.forEach((m) => { send(m, { t: 'closed' }); m.code = null; });
+    sessions.delete(ws.code);
+  } else if (s.members.delete(ws)) {
+    everyone(s, { t: 'members', n: count(s) });
+  }
+  ws.code = null;
+}
+
+wss.on('connection', (ws) => {
+  ws.alive = true;
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', (raw) => {
+    let m;
+    try { m = JSON.parse(raw); } catch (e) { return; }
+    if (m.t === 'ping') return send(ws, { t: 'pong', c: m.c, s: Date.now() });
+    if (m.t === 'create') {
+      drop(ws);
+      const code = newCode();
+      sessions.set(code, { host: ws, members: new Set() });
+      ws.code = code;
+      return send(ws, { t: 'created', code, n: 1 });
+    }
+    if (m.t === 'join') {
+      const code = String(m.code || '').toUpperCase();
+      const s = sessions.get(code);
+      if (!s) return send(ws, { t: 'error', error: 'No session with that code.' });
+      drop(ws);
+      s.members.add(ws);
+      ws.code = code;
+      send(ws, { t: 'joined', code, n: count(s) });
+      return everyone(s, { t: 'members', n: count(s) }, ws);
+    }
+    if (m.t === 'cmd') {
+      const s = sessions.get(ws.code);
+      if (!s || s.host !== ws || !m.payload) return;
+      s.members.forEach((w) => send(w, { t: 'cmd', ...m.payload }));
+    }
+  });
+  ws.on('close', () => drop(ws));
+});
+
+// drop dead connections
+setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (!ws.alive) return ws.terminate();
+    ws.alive = false;
+    ws.ping();
+  });
+}, 30000);
+
+server.listen(PORT, () => console.log('BandClick on port ' + PORT));
