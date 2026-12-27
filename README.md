@@ -1,6 +1,6 @@
 # BandClick
 
-Run the server with Node 18 or newer. Install dependencies with `npm install` and run `npm start`. The default port is 8080. Set `PORT` to use a different one. Run the timing tests with `node --test`.
+Run the server with Node 18 or newer. Install dependencies with `npm install` and run `npm start`. The default port is 8080. Set `PORT` to use a different one. Run the timing and Song Finder tests with `node --test`.
 
 ## Stage view
 
@@ -21,16 +21,25 @@ Start playback on **Play** to open Stage. The numbered tiles show the beat. The 
 
 Each session starts with five quick clock samples. The client gathers 20 samples, then refreshes one every two seconds. It estimates the offset from the five fastest recent round trips. Both host and members convert the same server time into their local audio clock.
 
-Automatic timing uses the browser's output timestamp when available, then falls back to reported audio latencies or zero. Estimates vary by phone. The slider adds a manual adjustment. During playback the scheduler gradually corrects drift on future clicks and skips missed beats after a pause. Speech remains on the phone's separate text-to-speech engine.
+Automatic timing uses the browser's output timestamp when available, then falls back to reported audio latencies or zero. Estimates vary by phone. The slider adds a manual adjustment. During playback the scheduler gradually corrects drift on future clicks and skips missed beats after a pause. The same Web Audio clock schedules each countdown number and its click at the same time. The previous phone speech delay setting is no longer used. The speaker timing adjustment still affects both together.
+
+## Spoken cues
+
+Under **Band → This device**, use **Test voice** while stopped to hear the built-in English voice. Turn **Spoken countdown before each part** off for clicks alone. BandClick prepares these clips when audio first starts, including when hosting or joining. It does not need the phone's speech service.
+
+The part name comes just before the countdown. Numbers occupy the final beats of the bar, up to three. Numbered sections use their base name, such as “Verse” for “Verse 2”. Unrecognized names use “Next part” and Stage shows the original name. Very short transitions prioritize the numbers when the name cannot fit. Stop or jump cancels queued audio immediately.
+
+Voice clips are already embedded in the web page. To regenerate them during development, run `python3 tools/build-voice.py` from the project root with FFmpeg and its Flite filter (SLT voice) installed.
 
 ## Song finder
 
-Open **Songs → Song finder** and enter a song title. Add the artist or version to narrow the results. No API key is required.
+Open **Songs → Song finder**. No signup or API key is required.
 
-- **Google BPM** searches for tempo and time signature. **Google parts** searches for section lengths. Both show results inside BandClick. Close the results with **×** and enter the timing you find below. Opening a source link takes you to that site.
-- **Search Wikipedia** checks English Wikipedia for published timing information. Select the matching article, then tap **Use** to apply the tempo or meter.
+- **Find song** searches English Wikipedia for a matching title and artist. Check the selected article. If it mentions only a few sections, add any missing parts and repeats in the correct order.
+- **Import screenshot** reads an image of a timing table, including a screenshot of a Google answer. Choose an image with a clear title, BPM, meter, section names and bar counts. The title and artist you entered take precedence. The first scan downloads the English Tesseract.js reader and language data from the BandClick server. All image processing happens on the device. The image and raw recognized text are not saved or uploaded.
+- **Google BPM** and **Google parts** open the existing Google results in BandClick. These results are limited to the configured sites. Google's AI Overview is not available through the search widget.
 
-Check that the results match your recording. Section counts are often incomplete. BandClick does not copy Google results into the song automatically.
+Check the popup before saving. Tap a value to edit it, choose among conflicting timings, and fill in unknown values. The total reflects only the listed sections. An unknown count keeps the total unknown. **Add to songs** saves a new copy to this browser. **Edit in finder** transfers the draft for further editing, using `?` for missing bar counts. Replace each question mark before saving.
 
 ### Google search settings
 

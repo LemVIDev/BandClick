@@ -92,3 +92,128 @@ test('lookup preserves conflicting tempo reports and does not invent missing sec
   const missing = T.songFacts('A 2010 single. Released on 12/8/2010.');
   assert.equal(missing.tempos.length + missing.meters.length + missing.counts.length, 0);
 });
+
+test('screenshot table keeps order, repeats and wrapped names, ignoring other numbers', () => {
+  const data = T.scanFacts([
+    '"Clementine" by grentperez has a tempo of 77 BPM in 4/4 time.',
+    'Section    Bars       Chord Progression',
+    'Intro      4 bars     (1) (1) (2)', 'Verse 1    12 bars', 'Chorus 1 12 bars',
+    'Verse 2 8 bars', 'Pre- 4 bars', 'Chorus    (1) (1)', 'Chorus 2 12 bars',
+    'Bridge /    8 bars', 'Solo (2)', 'Chorus 3 8 bars', 'Outro 8 bars'
+  ].join('\n'));
+  assert.equal(data.title, 'Clementine');
+  assert.equal(data.artist, 'grentperez');
+  assert.deepEqual([...data.tempos], [77]);
+  assert.deepEqual([...data.meters], ['4/4']);
+  assert.deepEqual(Array.from(data.counts, c => c.name), ['Intro', 'Verse 1', 'Chorus 1', 'Verse 2',
+    'Pre-Chorus', 'Chorus 2', 'Bridge / Solo', 'Chorus 3', 'Outro']);
+  assert.equal(data.counts.reduce((sum, c) => sum + c.bars, 0), 76);
+});
+
+test('screenshot shows competing timings and preserves unknown section lengths', () => {
+  const data = T.scanFacts('Tempo 77 BPM in 4/4 time or 115 BPM in 6/8, also 154 BPM\nSection Bars\nIntro 4 bars\nVerse 1\nChorus ? (2)\nOutro 0 bars');
+  assert.deepEqual([...data.tempos], [77,115,154]);
+  assert.deepEqual([...data.meters], ['4/4','6/8']);
+  assert.deepEqual(Array.from(data.counts, c => c.bars), [4,null,null,null]);
+  assert.equal(data.counts[1].name, 'Verse 1');
+  const empty = T.scanFacts('2:44\nPhone 98%\nYour search did not match any results.');
+  assert.equal(empty.tempos.length + empty.meters.length + empty.counts.length, 0);
+  const simple = T.scanFacts('BPM: 90\nMeter 3/4\nPart | Bars\nIntro | 4\nVerse 2 | 12\nIntro | 4');
+  assert.deepEqual(Array.from(simple.counts, c => c.bars), [4,12,4]);
+});
+
+test('first spoken cue has room before the countdown in simple and compound meters', () => {
+  for (const [beats,den] of [[2,4],[3,4],[4,4],[6,8]]) {
+    for (const bpm of [40,96,180,240]) {
+      for (const countIn of [1,2]) {
+        const section = { name:'Instrumental', bars:2, beats, den, bpm };
+        const it = new T.ClickIterator({ sections:[section] }, { countIn });
+        let e = it.next();
+        while (!e.cueNum) e = it.next();
+        const lead = T.countLead(section, countIn, 1) / 1000;
+        assert.ok(lead + e.t >= 1.179);
+        assert.equal(e.cueNum, Math.min(3, beats));
+      }
+    }
+  }
+});
+
+test('voice assets have audible onsets, including the short countdown and common section names', () => {
+  const clips = JSON.parse(page.split('id="voiceData">')[1].split('</script>')[0]);
+  for (const name of ['Intro','Verse 1','Chorus 2','Pre-Chorus','Bridge / Solo','Instrumental','Solo','Outro']) {
+    assert.ok(clips[T.voicePart(name)]);
+  }
+  for (const key of ['3','2','1','fast3','fast2','fast1','go','next']) {
+    const raw = Buffer.from(clips[key], 'base64');
+    assert.ok(raw.length >= 3200);
+    let peak = 0;
+    for (let i = 0; i < 160; i++) peak = Math.max(peak, Math.abs(raw.readInt16LE(i*2)));
+    assert.ok(peak >= 1200, key + ' should be audible within 10 ms');
+  }
+});
+
+test('audio scheduler locks voice to clicks on first start, restart, loop and resume', () => {
+  const audioCode = page.slice(page.indexOf('  const SOUNDS ='), page.indexOf('  /* ---------------- UI during playback'));
+  const data = page.split('id="voiceData">')[1].split('</script>')[0];
+  const events = [];
+  const ctx = {
+    state:'running', currentTime:0, destination:{},
+    createBuffer: (_, length, sr) => ({ length, duration:length/sr, getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => source('voice'), createOscillator: () => source('click'),
+    createGain: () => ({ connect() {}, gain:{ setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } })
+  };
+  function source(kind) {
+    return {
+      kind, frequency:{}, playbackRate:{}, connect(dest) { return dest; },
+      start(t) { this.at = t; events.push(this); }, stop(t) { this.end = t; },
+      disconnect() { this.disconnected = true; }
+    };
+  }
+  const settings = { sound:'click', click:true, voice:true, latency:0, voiceLead:500 };
+  const env = {
+    T, ctx, settings, atob, $: () => ({ textContent:data }), nowMs: () => ctx.currentTime*1000,
+    performance:{ now: () => ctx.currentTime*1000 }, clearInterval() {}, setInterval() {},
+    ensureAudio() {}, setPlayingUI() {}, prepareStage() {}, showStage() {}, navigator:{}
+  };
+  vm.runInNewContext(audioCode + '\nprepareVoices();',env);
+  const clips = Object.fromEntries(Object.entries(JSON.parse(data)).map(([name,str]) => [Buffer.from(str,'base64').length/2,name]));
+  function exercise(bpm, name, loop, plain, interrupt = false) {
+    events.length = 0;
+    const song = { bpm, beats:4, den:4, plain, sections:[{ name, bars:2 }] };
+    env.startPlayback(song, { countIn:1, loop }, env.nowMs()+1200);
+    const finish = ctx.currentTime + 1.2 + (loop ? 12 : 4) * 60/bpm;
+    for (; ctx.currentTime < finish; ctx.currentTime += 0.025) {
+      if (interrupt && events.length > 1) {
+        ctx.state = 'suspended';
+        env.schedule();
+        ctx.currentTime += 1;
+        ctx.state = 'running';
+        interrupt = false;
+      }
+      env.schedule();
+    }
+    const voices = events.filter(e => e.kind === 'voice');
+    for (const v of voices) {
+      if (/^(?:fast)?[123]$|^go$/.test(clips[v.buffer.length])) {
+        assert.ok(events.some(e => e.kind === 'click' && e.at === v.at), 'same start time');
+      }
+    }
+    for (let i=1; i<voices.length; i++) assert.ok(voices[i].at >= voices[i-1].end, 'voices never overlap');
+    env.stopPlayback(true);
+    assert.ok(events.every(e => e.disconnected));
+    return voices.map(v => clips[v.buffer.length]);
+  }
+  assert.deepEqual(exercise(60,'Verse 1',false,false), ['verse','3','2','1']);
+  assert.deepEqual(exercise(60,'Verse 1',false,false), ['verse','3','2','1']);
+  assert.deepEqual(exercise(180,'Ad lib',true,false), ['next','fast3','fast2','fast1','next','fast3','fast2','fast1']);
+  assert.deepEqual(exercise(120,'Metronome',false,true), ['3','2','1','go']);
+  exercise(120,'Chorus',true,false,true);
+  settings.voice = false;
+  assert.deepEqual(exercise(120,'Chorus',true,false), []);
+});
+
+test('all embedded browser scripts compile together', () => {
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  assert.ok(scripts.some(s => s.includes('function readScreenshot')));
+  new vm.Script(scripts.join('\n;\n'));
+});

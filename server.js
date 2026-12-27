@@ -8,8 +8,35 @@ const PORT = process.env.PORT || 8080;
 const PAGE = path.join(__dirname, 'index.html');
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
+// Only serve the files needed for on-device OCR. Images never leave the phone.
+const scanner = new Map([
+  ['tesseract.min.js', 'tesseract.js/dist/tesseract.min.js'],
+  ['worker.min.js', 'tesseract.js/dist/worker.min.js'],
+  ['eng.traineddata.gz', '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'],
+]);
+for (const variant of ['', '-simd', '-relaxedsimd']) {
+  const name = 'tesseract-core' + variant + '-lstm.wasm.js';
+  scanner.set(name, 'tesseract.js-core/' + name);
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (req.url.startsWith('/ocr/')) {
+    const name = req.url.split('?')[0].slice(5);
+    const file = scanner.get(name);
+    if (!file || !['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(404); return res.end();
+    }
+    res.setHeader('Content-Type', name.endsWith('.js') ? 'text/javascript' : 'application/gzip');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    const stream = fs.createReadStream(path.join(__dirname, 'node_modules', file));
+    stream.on('error', () => {
+      if (res.headersSent) return res.destroy();
+      res.writeHead(404); res.end();
+    });
+    stream.pipe(res);
+    return;
+  }
   fs.readFile(PAGE, (err, data) => {
     if (err) { res.writeHead(500); return res.end('index.html missing'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
