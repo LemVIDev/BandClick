@@ -301,6 +301,42 @@ label.inline select { width: auto; min-width: 100px; margin: 0; }
 #bpmSlider { margin: 14px 0 14px; }
 #metroPane #metroTap { margin-top: 0; }
 
+/* ---------- song finder ---------- */
+#song-finder { scroll-margin-top: calc(88px + env(safe-area-inset-top)); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 16px; }
+#song-finder summary { cursor: pointer; display: flex; align-items: center; gap: 11px; padding: 15px 16px; font-size: 18px; font-weight: 700; letter-spacing: -.5px; }
+#song-finder summary::-webkit-details-marker { display: none; }
+#song-finder summary svg:first-child { color: var(--accent); }
+#song-finder summary svg:last-child { margin-left: auto; width: 18px; color: var(--muted); }
+#song-finder[open] summary svg:last-child { transform: rotate(180deg); }
+#finderForm { padding: 0 16px 16px; }
+#finderForm label, .finder-caption { color: var(--text); font-weight: 600; }
+#finderForm small { color: var(--muted); float: right; font-size: 12px; font-weight: 400; }
+#finderForm .note { font-size: 13px; line-height: 1.45; }
+.finder-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.search-actions { margin-top: 7px; }
+.search-actions a { display: flex; align-items: center; justify-content: center; flex: 1; gap: 6px; padding: 10px 2px; min-height: 44px;
+  background: var(--accent-soft); text-decoration: none; font-size: 14px; font-weight: 650; color: var(--accent); border-radius: 10px; }
+.search-actions svg { width: 16px; height: 16px; }
+.search-actions a:hover { background: #374823; }
+#finderForm a:focus-visible, #finderForm textarea:focus, #song-finder summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.finder-timing { display: grid; grid-template-columns: .85fr 1fr 1fr; gap: 8px; margin-top: 17px; border-top: 1px solid var(--line); padding-top: 16px; }
+.finder-timing label { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+#finderForm .format label { margin: 0; font-size: 16px; letter-spacing: -.4px; }
+#finderForm #finderMode { border: 0; width: auto; background: transparent; color: var(--accent); padding: 0; font-size: 14px; }
+#finderMode option { background: var(--bg); }
+#finderParts { display: block; width: 100%; min-height: 100px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+  font: 500 16px/1.5 var(--font); background: var(--surface-2); color: var(--text); }
+#finderParts::placeholder { color: var(--muted); opacity: .72; }
+#finderResult { font-size: 14px; margin: 14px 0; color: var(--warn); overflow-wrap: anywhere; }
+#finderResult b { color: var(--accent); }
+#finderResult div { display: flex; gap: 12px; justify-content: space-between; color: var(--text); border-bottom: 1px solid var(--line); padding: 7px 0; }
+#finderResult div span:last-child { flex-shrink: 0; color: var(--muted); }
+@media (max-width: 370px) {
+  #finderForm { padding-inline: 12px; }
+  .search-actions a { font-size: 13px; gap: 3px; }
+  .finder-timing label { font-size: 12px; }
+}
+
 /* ---------- song editor ---------- */
 #editor > select { margin-top: 12px; }
 #editor > label { margin-top: 12px; }
@@ -576,6 +612,43 @@ body.onstage { overflow: hidden; }
 
   <!-- SONGS -->
   <section id="tab-songs" class="tab">
+    <details id="song-finder">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+        Song finder
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <form id="finderForm">
+        <label>Song title
+          <input id="finderTitle" type="text" placeholder="Enter a track name" maxlength="160" required>
+        </label>
+        <label>Artist or version <small>Optional</small>
+          <input id="finderArtist" type="text" placeholder="Artist, studio version, radio edit…" maxlength="160">
+        </label>
+        <div class="finder-caption">Search on Google</div>
+        <div class="finder-row search-actions">
+          <a id="findTempo" target="_blank" rel="noopener noreferrer">BPM &amp; meter <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5h13v13"/></svg></a>
+          <a id="findBars" target="_blank" rel="noopener noreferrer">Bars by part <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5h13v13"/></svg></a>
+        </div>
+        <p class="note">Google opens in a new tab. Check the recording version, then enter your findings here.</p>
+        <div class="finder-timing">
+          <label>BPM<input id="finderBpm" type="number" inputmode="numeric" min="20" max="400" required placeholder="120"></label>
+          <label>Beats per bar<input id="finderBeats" type="number" inputmode="numeric" min="1" max="32" value="4" required></label>
+          <label>Note value<select id="finderDen"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+        </div>
+        <div class="finder-row format">
+          <label for="finderParts">Song parts</label>
+          <select id="finderMode" aria-label="Part format">
+            <option value="bars">Bar counts</option>
+            <option value="times">Timestamps</option>
+          </select>
+        </div>
+        <textarea id="finderParts" maxlength="6000" rows="4" required aria-describedby="finderHint" spellcheck="false"></textarea>
+        <p class="note" id="finderHint"></p>
+        <div id="finderResult" aria-live="polite"></div>
+        <button type="submit" class="big go" id="finderSave">Save as new song</button>
+      </form>
+    </details>
     <div class="toolbar">
       <button id="newSong" type="button">New song</button>
       <button id="dupSong" type="button">Duplicate</button>
@@ -10977,7 +11050,44 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return current + Math.max(-limit, Math.min(limit, error));
   }
 
-  const api = { beatSec, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset, speakerDelay, followClock };
+  // Accept the musician's part counts, or estimate bar lengths from successive
+  // section starts and one final end marker at a constant quarter-note tempo.
+  function parseParts(text, mode, bpm, beats, den) {
+    const rows = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!rows.length) throw Error('Enter at least one part.');
+    const validate = (name, bars, row) => {
+      if (!name || !Number.isInteger(bars) || bars < 1 || bars > 999) {
+        throw Error('Check part ' + row + '. Each part needs a name and 1 to 999 whole bars.');
+      }
+      return { name, bars };
+    };
+    if (mode === 'bars') {
+      return rows.map((line, i) => {
+        const m = line.match(/^(.+?)(?:\s*[:–—-]\s*|\s+)(\d+)\s*(?:bars?|measures?)?$/i);
+        if (!m || /\s-\d+/.test(line)) throw Error('Check line ' + (i + 1) + '. Use a part name followed by its bar count.');
+        return validate(m[1].trim(), Number(m[2]), i + 1);
+      });
+    }
+    const barSeconds = beatSec(bpm, den) * beats;
+    const times = rows.map((line, i) => {
+      const m = line.match(/^(\d{1,3}):([0-5]\d(?:\.\d+)?)\s+(.+)$/);
+      if (!m) throw Error('Check line ' + (i + 1) + '. Enter minutes and seconds followed by the part name.');
+      return { seconds: Number(m[1]) * 60 + Number(m[2]), name: m[3].trim() };
+    });
+    if (times.length < 2 || !/^end$/i.test(times[times.length - 1].name)) {
+      throw Error('Add the end time on the last line, for example “3:45 End”.');
+    }
+    // Snap cumulative boundaries so small rounding errors do not accumulate.
+    const boundary = t => Math.round((t.seconds - times[0].seconds) / barSeconds);
+    return times.slice(0, -1).map((t, i) => {
+      if (/^end$/i.test(t.name) || times[i + 1].seconds <= t.seconds) {
+        throw Error('Use increasing times with End only on the last line.');
+      }
+      return validate(t.name, boundary(times[i + 1]) - boundary(t), i + 1);
+    });
+  }
+
+  const api = { beatSec, parseParts, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset, speakerDelay, followClock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Timeline = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -11836,6 +11946,114 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+  /* ---------------- songs: Google lookup and manual import ---------------- */
+  const finder = $('finderForm');
+  const partsInput = $('finderParts');
+  const searchTitle = $('finderTitle');
+  const searchArtist = $('finderArtist');
+  const partMode = $('finderMode');
+  const result = $('finderResult');
+
+  function setSearchLinks() {
+    const title = searchTitle.value.trim();
+    searchTitle.setCustomValidity(searchTitle.value && !title ? 'Enter a song title.' : '');
+    const track = [title, searchArtist.value.trim()].filter(Boolean).join(' ');
+    for (const [id, query] of [
+      ['findTempo', 'song BPM tempo and time signature'],
+      ['findBars', 'song structure how many bars in each section intro verse chorus bridge outro timestamps']
+    ]) {
+      const link = $(id);
+      if (title) {
+        const url = new URL('https://www.google.com/search');
+        url.searchParams.set('q', track + ' ' + query);
+        link.href = url.href;
+      } else {
+        link.removeAttribute('href');
+      }
+    }
+  }
+  for (const link of finder.querySelectorAll('a')) {
+    link.tabIndex = 0;
+    link.addEventListener('click', e => {
+      if (!searchTitle.value.trim()) {
+        e.preventDefault();
+        searchTitle.reportValidity();
+      }
+    });
+    link.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !link.hasAttribute('href')) link.click();
+    });
+  }
+  searchTitle.addEventListener('input', setSearchLinks);
+  searchArtist.addEventListener('input', setSearchLinks);
+
+  function updatePartHint() {
+    const timed = partMode.value === 'times';
+    partsInput.placeholder = timed ? '0:00 Intro\n0:08 Verse 1\n0:24 End' : 'Intro 4\nVerse 1 8\nChorus 8';
+    $('finderHint').textContent = timed
+      ? 'Enter each start time and a final End line. Estimates assume a steady quarter-note BPM and round to whole bars.'
+      : 'One part per line, with the bar count last. Switch to timestamps if you only know the start times.';
+  }
+
+  function previewParts() {
+    result.replaceChildren();
+    if (!partsInput.value.trim()) return;
+    const [bpm, beats, den] = ['finderBpm', 'finderBeats', 'finderDen'].map(id => Number($(id).value));
+    if (!$('finderBpm').validity.valid || !$('finderBeats').validity.valid) {
+      result.textContent = 'Enter a whole BPM from 20 to 400 and 1 to 32 beats per bar.';
+      return;
+    }
+    try {
+      const sections = T.parseParts(partsInput.value, partMode.value, bpm, beats, den);
+      const total = sections.reduce((sum, s) => sum + s.bars, 0);
+      const estimate = partMode.value === 'times' ? 'Estimated · ' : '';
+      result.append(el('b', { text: estimate + bars(total) + ' total' }));
+      for (const s of sections) {
+        result.append(el('div', {}, [el('span', { text: s.name }), el('span', { text: bars(s.bars) })]));
+      }
+      return { bpm, beats, den, sections };
+    } catch (err) {
+      result.textContent = err.message;
+    }
+  }
+  finder.addEventListener('input', previewParts);
+  partMode.addEventListener('change', () => { updatePartHint(); previewParts(); });
+  finder.addEventListener('submit', event => {
+    event.preventDefault();
+    const parsed = previewParts();
+    if (!parsed) { partsInput.focus(); return; }
+    const name = [searchTitle.value.trim(), searchArtist.value.trim()].filter(Boolean).join(' — ');
+    if (!confirmLeave()) return;
+    const song = { name, ...parsed, sub: 1, accent: '2' + '1'.repeat(parsed.beats - 1) };
+    songs.push(song);
+    if (!saveSongs()) {
+      songs.pop();
+      result.textContent = 'Could not save. Check browser storage and try again.';
+      return;
+    }
+    editIdx = songs.length - 1;
+    if (!play && role !== 'member') {
+      settings.selected = editIdx;
+      settings.mode = 'songs';
+      saveSettings();
+      applyMode();
+    }
+    afterEdit();
+    loadDraft();
+    renderEditor();
+    finder.reset();
+    setSearchLinks();
+    updatePartHint();
+    result.replaceChildren();
+    $('song-finder').open = false;
+    if (location.hash === '#song-finder' && location.protocol.startsWith('http')) history.replaceState(null, '', location.pathname + location.search);
+    $('saveStatus').textContent = 'New song saved';
+    $('editor').querySelector('select').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  });
+  updatePartHint();
+  setSearchLinks();
+
   /* ---------------- tuner ---------------- */
   const TUNINGS = {
     chromatic: { fmin: 60 },
@@ -12199,6 +12417,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   /* ---------------- init ---------------- */
   renderSongSelect(); setPlayingUI(false); setStatus(); showReady();
+  if (location.hash === '#song-finder') {
+    document.querySelector('[data-tab="songs"]').click();
+    $('song-finder').open = true;
+  }
 })();
 
 </script>

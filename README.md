@@ -22,3 +22,14 @@ Start playback on **Play** to open Stage. The numbered tiles show the beat. The 
 Each session starts with five quick clock samples. The client gathers 20 samples, then refreshes one every two seconds. It estimates the offset from the five fastest recent round trips. Both host and members convert the same server time into their local audio clock.
 
 Automatic timing uses the browser's output timestamp when available, then falls back to reported audio latencies or zero. Estimates vary by phone. The slider adds a manual adjustment. During playback the scheduler gradually corrects drift on future clicks and skips missed beats after a pause. Speech remains on the phone's separate text-to-speech engine.
+
+## Song finder
+
+Open **Songs → Song finder**. Enter a title and optionally the artist or recording version. **BPM & meter** and **Bars by part** open separate searches on Google. Only the title, artist or version and search terms are in those links. BandClick uses no Google API key and does not read the results.
+
+Enter the tempo and meter and choose the input format.
+
+- **Bar counts** accepts one part per line, such as `Intro 4` or `Verse 1: 8 bars`.
+- **Timestamps** accepts lines such as `0:02 Intro`, `0:10 Verse 1` and `0:26 End`. The first timestamp is the first downbeat. The final End marker is required. The calculation assumes a steady quarter-note BPM, uses the chosen meter and rounds to whole bars. Check for pickups, partial bars and tempo changes.
+
+Review the preview and press **Save as new song**. This adds an editable copy to the current browser's local library. You can also open the finder directly by appending `#song-finder` to the app URL.

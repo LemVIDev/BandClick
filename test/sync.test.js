@@ -54,3 +54,25 @@ test('bounded drift correction, then a fresh anchor after a suspended audio cloc
   assert.equal(T.followClock(1, 0.5, 0.2), 0.5);
   assert.equal(T.followClock(1, 0.99, 0.5), 0.999);
 });
+
+test('manual song parts preserve repeats, numbering and input order', () => {
+  const rows = T.parseParts('Intro: 4 bars\nVerse 1 – 8\nChorus 4\nVerse 2 8\nChorus 4', 'bars');
+  assert.deepEqual(Array.from(rows, r => r.name), ['Intro','Verse 1','Chorus','Verse 2','Chorus']);
+  assert.deepEqual(Array.from(rows, r => r.bars), [4,8,4,8,4]);
+});
+
+test('timestamp estimates match the timeline meter, skip lead-in and round boundaries', () => {
+  const parse = (text, beats, den) => Array.from(T.parseParts(text, 'times', 120, beats, den), r => r.bars);
+  assert.deepEqual(parse('0:02 Intro\n0:10 Verse 1\n0:26 End', 4, 4), [4,8]);
+  assert.deepEqual(parse('0:00 A\n0:06 B\n0:18 End', 6, 8), [4,8]);
+  assert.deepEqual(parse('0:00 A\n0:08.8 B\n0:17.6 End', 4, 4), [4,5]);
+});
+
+test('bad section data never silently fills in missing lengths', () => {
+  for (const text of ['Verse 0', 'Verse -4', 'Intro 1000', 'Intro', 'Verse 2.5']) {
+    assert.throws(() => T.parseParts(text, 'bars'));
+  }
+  for (const text of ['0:00 Intro', '0:68 Intro\n1:20 End', '0:08 Verse\n0:04 End', '0:00 Part\n0:00 End']) {
+    assert.throws(() => T.parseParts(text, 'times', 120, 4, 4));
+  }
+});
