@@ -2,6 +2,14 @@
 
 Run the server with Node 18 or newer. Install dependencies with `npm install` and run `npm start`. The default port is 8080. Set `PORT` to use a different one. Run the timing tests with `node --test`.
 
+## Stage view
+
+Start playback on **Play** to open Stage. The numbered tiles show the beat. The lime bar count includes the current bar. The next part appears beside it.
+
+- Tap **BandClick** at the top to minimize without stopping playback. Tap **Stage** on the Play tab to return.
+- The host can tap a segment of the progress bar or use the previous and next buttons to jump between parts. Toggling the loop restarts the current part.
+- In metronome mode, the host can change tempo with the minus and plus buttons. Members follow the host and can minimize their own display.
+
 ## Checking speaker sync
 
 1. Load the same build on every phone, open **Band**, and host or join a session. The server shares the start time and song. Each phone plays the clicks locally.
