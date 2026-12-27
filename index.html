@@ -309,16 +309,27 @@ label.inline select { width: auto; min-width: 100px; margin: 0; }
 #song-finder summary svg:last-child { margin-left: auto; width: 18px; color: var(--muted); }
 #song-finder[open] summary svg:last-child { transform: rotate(180deg); }
 #finderForm { padding: 0 16px 16px; }
-#finderForm label, .finder-caption { color: var(--text); font-weight: 600; }
+#finderForm label { color: var(--text); font-weight: 600; }
 #finderForm small { color: var(--muted); float: right; font-size: 12px; font-weight: 400; }
 #finderForm .note { font-size: 13px; line-height: 1.45; }
 .finder-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.search-actions { margin-top: 7px; }
-.search-actions a { display: flex; align-items: center; justify-content: center; flex: 1; gap: 6px; padding: 10px 2px; min-height: 44px;
-  background: var(--accent-soft); text-decoration: none; font-size: 14px; font-weight: 650; color: var(--accent); border-radius: 10px; }
-.search-actions svg { width: 16px; height: 16px; }
-.search-actions a:hover { background: #374823; }
-#finderForm a:focus-visible, #finderForm textarea:focus, #song-finder summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#finderForm #lookup { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; font-size: 16px; }
+#lookup svg { width: 19px; height: 19px; stroke-width: 2.4; }
+#lookupResults { margin-top: 14px; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+#lookupResults label { color: var(--muted); }
+#facts h4 { font-size: 18px; line-height: 1.2; letter-spacing: -.5px; margin: 0 0 12px; overflow-wrap: anywhere; }
+#facts .fact { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-block: 7px; border-top: 1px solid var(--line); }
+#facts .fact strong { font: 650 23px var(--numbers); color: var(--accent); }
+#facts .fact button { color: var(--accent); background: var(--accent-soft); padding: 0 14px; font-size: 14px; }
+#facts .note { margin: 6px 0 10px; }
+#facts a, #googleSetup a { color: var(--muted); text-underline-offset: 3px; font-size: 13px; }
+#facts a:hover, #googleSetup a:hover { color: var(--accent); }
+#finderForm #googleSetup summary { color: var(--muted); cursor: pointer; display: list-item; font-size: 14px; font-weight: 550; padding: 10px 0; letter-spacing: 0; }
+#googleSetup button, #googleLookup .finder-row button { padding-inline: 10px; font-weight: 600; font-size: 14px; }
+#googleLookup .finder-row button { flex: 1; background: var(--accent-soft); color: var(--accent); }
+#googleLookup { margin-top: 12px; }
+#googleResults { background: white; color: black; color-scheme: light; overflow-wrap: anywhere; }
+#googleResults :is(button, input) { min-height: initial; padding: initial; }
 .finder-timing { display: grid; grid-template-columns: .85fr 1fr 1fr; gap: 8px; margin-top: 17px; border-top: 1px solid var(--line); padding-top: 16px; }
 .finder-timing label { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 #finderForm .format label { margin: 0; font-size: 16px; letter-spacing: -.4px; }
@@ -333,7 +344,6 @@ label.inline select { width: auto; min-width: 100px; margin: 0; }
 #finderResult div span:last-child { flex-shrink: 0; color: var(--muted); }
 @media (max-width: 370px) {
   #finderForm { padding-inline: 12px; }
-  .search-actions a { font-size: 13px; gap: 3px; }
   .finder-timing label { font-size: 12px; }
 }
 
@@ -625,12 +635,33 @@ body.onstage { overflow: hidden; }
         <label>Artist or version <small>Optional</small>
           <input id="finderArtist" type="text" placeholder="Artist, studio version, radio edit…" maxlength="160">
         </label>
-        <div class="finder-caption">Search on Google</div>
-        <div class="finder-row search-actions">
-          <a id="findTempo" target="_blank" rel="noopener noreferrer">BPM &amp; meter <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5h13v13"/></svg></a>
-          <a id="findBars" target="_blank" rel="noopener noreferrer">Bars by part <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5h13v13"/></svg></a>
+        <button type="button" id="lookup" class="big go">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+          Search in BandClick
+        </button>
+        <p class="note" id="lookupNote" role="status">Check Wikipedia for tempo, meter and any published section lengths.</p>
+        <div id="lookupResults" class="hide">
+          <label id="recordingLabel">Matching article<select id="recording"></select></label>
+          <div id="facts"></div>
         </div>
-        <p class="note">Google opens in a new tab. Check the recording version, then enter your findings here.</p>
+        <details id="googleSetup">
+          <summary>Google search settings</summary>
+          <label>Public search engine ID (cx)
+            <input id="engineId" type="text" autocomplete="off" spellcheck="false" placeholder="Optional engine ID" maxlength="90">
+          </label>
+          <p class="note">Use a <a href="https://programmablesearchengine.google.com/controlpanel/create" target="_blank" rel="noopener noreferrer">Programmable Search Engine</a> to search selected sites here. Only enter a public ID. Never enter an API key.</p>
+          <button type="button" id="engineSave">Save on this device</button>
+          <button type="button" id="engineClear" class="ghost">Clear</button>
+          <p class="note" role="status" id="engineNote"></p>
+        </details>
+        <div class="hide" id="googleLookup">
+          <div class="finder-row">
+            <button type="button" id="findTempo">Google BPM</button>
+            <button type="button" id="findBars">Google parts</button>
+          </div>
+          <p class="note" id="googleNote" role="status"></p>
+          <div id="googleResults"></div>
+        </div>
         <div class="finder-timing">
           <label>BPM<input id="finderBpm" type="number" inputmode="numeric" min="20" max="400" required placeholder="120"></label>
           <label>Beats per bar<input id="finderBeats" type="number" inputmode="numeric" min="1" max="32" value="4" required></label>
@@ -11087,7 +11118,38 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
 
-  const api = { beatSec, parseParts, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset, speakerDelay, followClock };
+  // Only show facts explicitly reported in the chosen article. Do not infer a
+  // complete song structure from a few mentions of a verse or chorus.
+  function songFacts(text) {
+    const source = text.replace(/[\u00a0\u202f]/g, ' ').replace(/[–‑−]/g, '-');
+    const tempos = new Set();
+    const meters = new Set();
+    const counts = new Map();
+    const words = ['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
+      'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty','twenty-four','thirty-two'];
+    const numbers = [...Array(20)].map((_, i) => i + 1).concat(24, 32);
+    const quantity = '(\\d{1,3}|' + words.join('|') + ')';
+    const part = '(intro(?:duction)?|pre[ -]?chorus|chorus|verse|bridge|refrain|outro|interlude|coda)';
+    const before = new RegExp('\\b' + quantity + '[ -](?:bar|measure) ' + part + '\\b', 'gi');
+    const after = new RegExp('\\b' + part + ' (?:is|lasts|contains|consists of|spans|runs for) ' + quantity + ' (?:bars?|measures?)\\b', 'gi');
+    function add(partName, count) {
+      const n = Number(count) || numbers[words.indexOf(count.toLowerCase())];
+      const name = partName.toLowerCase().replace('introduction', 'intro').replace(/^pre[ -]?chorus$/, 'pre-chorus');
+      if (n) counts.set(name + n, { name: name[0].toUpperCase() + name.slice(1), bars: n });
+    }
+    for (const m of source.matchAll(before)) add(m[2], m[1]);
+    for (const m of source.matchAll(after)) add(m[1], m[2]);
+    for (const m of source.matchAll(/\b(\d{2,3}(?:\.\d+)?)[ -]*(?:beats? (?:per|a) minute|bpm)\b/gi)) {
+      if (+m[1] >= 20 && +m[1] <= 400) tempos.add(+m[1]);
+    }
+    if (/\bcommon time\b/i.test(source) && !/\bcut common time\b/i.test(source)) meters.add('4/4');
+    for (const m of source.matchAll(/\b(\d{1,2})\s*[⁄/]\s*(2|4|8|16)\s+(?:time|meter|metre)\b/gi)) {
+      if (+m[1] >= 1 && +m[1] <= 32) meters.add(m[1] + '/' + m[2]);
+    }
+    return { tempos: [...tempos], meters: [...meters], counts: [...counts.values()] };
+  }
+
+  const api = { beatSec, songFacts, parseParts, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset, speakerDelay, followClock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Timeline = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -11946,7 +12008,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-  /* ---------------- songs: Google lookup and manual import ---------------- */
+  /* ---------------- songs: in-app lookup and manual import ---------------- */
   const finder = $('finderForm');
   const partsInput = $('finderParts');
   const searchTitle = $('finderTitle');
@@ -11954,38 +12016,209 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   const partMode = $('finderMode');
   const result = $('finderResult');
 
-  function setSearchLinks() {
-    const title = searchTitle.value.trim();
-    searchTitle.setCustomValidity(searchTitle.value && !title ? 'Enter a song title.' : '');
-    const track = [title, searchArtist.value.trim()].filter(Boolean).join(' ');
-    for (const [id, query] of [
-      ['findTempo', 'song BPM tempo and time signature'],
-      ['findBars', 'song structure how many bars in each section intro verse chorus bridge outro timestamps']
-    ]) {
-      const link = $(id);
-      if (title) {
-        const url = new URL('https://www.google.com/search');
-        url.searchParams.set('q', track + ' ' + query);
-        link.href = url.href;
-      } else {
-        link.removeAttribute('href');
+  const lookupNote = $('lookupNote');
+  const lookupResults = $('lookupResults');
+  const article = $('recording');
+  const facts = $('facts');
+  const defaultNote = lookupNote.textContent;
+  let activeRequest;
+  let revision = 0;
+
+  function resetLookup() {
+    revision++;
+    activeRequest?.abort();
+    lookupNote.textContent = defaultNote;
+    lookupResults.classList.add('hide');
+    $('lookup').disabled = false;
+    facts.replaceChildren();
+    article.replaceChildren();
+    $('googleResults').classList.add('hide');
+    $('googleNote').textContent = '';
+    searchTitle.setCustomValidity(searchTitle.value && !searchTitle.value.trim() ? 'Enter a song title.' : '');
+  }
+  searchTitle.addEventListener('input', resetLookup);
+  searchArtist.addEventListener('input', resetLookup);
+
+  async function wiki(params) {
+    const url = new URL('https://en.wikipedia.org/w/api.php');
+    url.search = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', ...params });
+    const controller = new AbortController();
+    activeRequest?.abort();
+    activeRequest = controller;
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(url, {
+        credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal,
+        headers: { 'Api-User-Agent': 'BandClick/1.0 (https://github.com/LemVIDev/BandClick)' }
+      });
+      if (!res.ok) throw Error('Search unavailable');
+      const data = await res.json();
+      if (data.error) throw Error('Search unavailable');
+      return data.query?.pages || [];
+    } finally { clearTimeout(timer); }
+  }
+
+  function showFacts(page) {
+    const { tempos, meters, counts } = T.songFacts(page.extract || '');
+    facts.replaceChildren();
+    if (article.length < 2 || article.selectedOptions[0].text !== page.title) {
+      facts.append(el('h4', { text: page.title }));
+    }
+    function offer(label, change) {
+      const button = el('button', { type: 'button', text: 'Use', 'aria-label': 'Use ' + label });
+      button.addEventListener('click', () => {
+        change();
+        previewParts();
+        lookupNote.textContent = 'Applied ' + label + '. Check the values below before saving.';
+      });
+      facts.append(el('div', { class: 'fact' }, [el('strong', { text: label }), button]));
+    }
+    for (const bpm of tempos) {
+      const n = Math.round(bpm);
+      offer(n + ' BPM' + (n !== bpm ? ' (rounded)' : ''), () => { $('finderBpm').value = n; });
+    }
+    for (const meter of meters) {
+      offer(meter, () => {
+        const [beats, den] = meter.split('/');
+        $('finderBeats').value = beats;
+        $('finderDen').value = den;
+      });
+    }
+    const note = text => facts.append(el('p', { class: 'note', text }));
+    if (!tempos.length) note('No clear BPM found. Try another match or enter the tempo below.');
+    else if (tempos.length > 1) note('Multiple tempos mentioned. Check which one fits your recording.');
+    if (counts.length) {
+      note('Section lengths mentioned in this article');
+      for (const c of counts) facts.append(el('div', { class: 'fact' }, [
+        el('span', { text: c.name }), el('b', { text: bars(c.bars) })
+      ]));
+    } else {
+      note('No explicit section lengths found. You can estimate bars from timestamps below.');
+    }
+    facts.append(el('a', { href: 'https://en.wikipedia.org/?curid=' + page.pageid,
+      target: '_blank', rel: 'noopener noreferrer', text: 'Source · Wikipedia ↗' }));
+  }
+
+  async function lookup(newSearch) {
+    if (!searchTitle.reportValidity()) return;
+    if (newSearch) resetLookup();
+    const id = ++revision;
+    facts.replaceChildren();
+    $('lookup').disabled = true;
+    try {
+      if (newSearch) {
+        lookupNote.textContent = 'Looking for matching songs…';
+        const clean = field => field.value.replace(/["<>|:\[\]{}]/g, ' ').trim();
+        const query = 'intitle:"' + clean(searchTitle) + '" ' + clean(searchArtist) + ' song';
+        const pages = await wiki({ generator: 'search', gsrsearch: query, gsrlimit: '5' });
+        if (revision !== id) return;
+        for (const p of pages.sort((a, b) => a.index - b.index)) {
+          article.add(new Option(p.title, p.pageid));
+        }
+        if (!article.length) {
+          lookupNote.textContent = 'No match found. Check the title or try just the artist name without a version.';
+          return;
+        }
+        $('recordingLabel').classList.toggle('hide', article.length < 2);
+        lookupResults.classList.remove('hide');
       }
+      lookupNote.textContent = 'Checking the article for timing…';
+      const [page] = await wiki({ prop: 'extracts', pageids: article.value, explaintext: '1', redirects: '1' });
+      if (id !== revision) return;
+      if (!page?.title) throw Error('Missing article');
+      showFacts(page);
+      lookupNote.textContent = 'Check the recording before using these figures.';
+    } catch {
+      if (id === revision) lookupNote.textContent = 'Wikipedia could not be reached. Try again or enter your own timing below.';
+    } finally {
+      if (id === revision) $('lookup').disabled = false;
     }
   }
-  for (const link of finder.querySelectorAll('a')) {
-    link.tabIndex = 0;
-    link.addEventListener('click', e => {
-      if (!searchTitle.value.trim()) {
-        e.preventDefault();
-        searchTitle.reportValidity();
-      }
-    });
-    link.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !link.hasAttribute('href')) link.click();
+  $('lookup').addEventListener('click', () => lookup(true));
+  article.addEventListener('change', () => lookup(false));
+  for (const field of [searchTitle, searchArtist]) {
+    field.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('lookup').click(); }
     });
   }
-  searchTitle.addEventListener('input', setSearchLinks);
-  searchArtist.addEventListener('input', setSearchLinks);
+
+  // Optional public Programmable Search ID. Google renders its own results.
+  // Load its script only after an explicit Google search, never during playback setup.
+  const validEngine = id => /^(?:[a-f0-9]{12,24}|[0-9]{10,26}:[a-z0-9_-]{3,30})$/i.test(id);
+  let engineId = store.get('bc.googleEngine', '');
+  let loadedEngine, googleReady, googleQuery = 0;
+  function displayEngine() {
+    $('engineId').value = engineId;
+    $('googleLookup').classList.toggle('hide', !validEngine(engineId));
+    $('googleResults').classList.add('hide');
+    $('googleNote').textContent = '';
+  }
+  displayEngine();
+  function changeEngine(id) {
+    if (id && !validEngine(id)) {
+      $('engineNote').textContent = 'Enter the public cx ID from your Google search engine settings.';
+      return;
+    }
+    if (!store.set('bc.googleEngine', id)) {
+      $('engineNote').textContent = 'Cannot save settings in this browser.';
+      return;
+    }
+    engineId = id;
+    displayEngine();
+    $('engineNote').textContent = id ? 'Saved on this device.' : 'Search ID cleared.';
+    if (id) $('googleSetup').open = false;
+  }
+  $('engineSave').addEventListener('click', () => changeEngine($('engineId').value.trim()));
+  $('engineId').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('engineSave').click(); }
+  });
+  $('engineClear').addEventListener('click', () => changeEngine(''));
+
+  function loadGoogle() {
+    if (googleReady) return googleReady;
+    loadedEngine = engineId;
+    googleReady = new Promise((resolve, reject) => {
+      const timer = setTimeout(reject, 12000);
+      window.__gcse = { parsetags: 'explicit', initializationCallback() {
+        clearTimeout(timer);
+        try {
+          const api = window.google.search.cse.element;
+          api.render({ div: 'googleResults', tag: 'searchresults-only', gname: 'songResults' });
+          resolve(api.getElement('songResults'));
+        } catch (error) { reject(error); }
+      } };
+      const script = document.createElement('script');
+      script.src = 'https://cse.google.com/cse.js?cx=' + encodeURIComponent(engineId);
+      script.async = true;
+      script.onerror = () => { clearTimeout(timer); reject(); };
+      document.head.append(script);
+    });
+    return googleReady;
+  }
+
+  async function searchGoogle(topic) {
+    if (!searchTitle.reportValidity() || !validEngine(engineId)) return;
+    const note = $('googleNote');
+    if (loadedEngine && loadedEngine !== engineId) {
+      note.textContent = 'Reload BandClick to switch search engines.';
+      return;
+    }
+    $('googleResults').classList.remove('hide');
+    const version = revision;
+    const id = ++googleQuery;
+    note.textContent = 'Loading Google Search…';
+    try {
+      const control = await loadGoogle();
+      if (version !== revision || id !== googleQuery || loadedEngine !== engineId) return;
+      control.execute([searchTitle.value.trim(), searchArtist.value.trim(), topic].filter(Boolean).join(' '));
+      note.textContent = 'Results from sites in your search engine.';
+    } catch {
+      if (version !== revision || id !== googleQuery || loadedEngine !== engineId) return;
+      note.textContent = 'Google Search could not load. Check your engine ID, then reload BandClick.';
+    }
+  }
+  $('findTempo').addEventListener('click', () => searchGoogle('BPM time signature'));
+  $('findBars').addEventListener('click', () => searchGoogle('song structure bars per section verse chorus'));
 
   function updatePartHint() {
     const timed = partMode.value === 'times';
@@ -12042,7 +12275,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     loadDraft();
     renderEditor();
     finder.reset();
-    setSearchLinks();
+    resetLookup();
+    displayEngine();
     updatePartHint();
     result.replaceChildren();
     $('song-finder').open = false;
@@ -12052,7 +12286,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     window.scrollTo(0, 0);
   });
   updatePartHint();
-  setSearchLinks();
+  resetLookup();
 
   /* ---------------- tuner ---------------- */
   const TUNINGS = {

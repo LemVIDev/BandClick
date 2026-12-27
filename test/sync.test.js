@@ -76,3 +76,19 @@ test('bad section data never silently fills in missing lengths', () => {
     assert.throws(() => T.parseParts(text, 'times', 120, 4, 4));
   }
 });
+
+test('lookup extracts explicit tempo, meter and section lengths without filling in unknown parts', () => {
+  const info = T.songFacts('Tempo of 132 beats per minute in common time. A four-bar intro. The bridge lasts 8 measures. The same 132 BPM.');
+  assert.deepEqual([...info.tempos], [132]);
+  assert.deepEqual([...info.meters], ['4/4']);
+  assert.deepEqual(Array.from(info.counts, c => [c.name,c.bars]), [['Intro',4],['Bridge',8]]);
+});
+
+test('lookup preserves conflicting tempo reports and does not invent missing section lengths', () => {
+  const info = T.songFacts('3/4 time with 88 BPM, or 176 bpm. A drum fill two bars later leads into a chorus.');
+  assert.deepEqual([...info.tempos], [88,176]);
+  assert.deepEqual([...info.meters], ['3/4']);
+  assert.equal(info.counts.length, 0);
+  const missing = T.songFacts('A 2010 single. Released on 12/8/2010.');
+  assert.equal(missing.tempos.length + missing.meters.length + missing.counts.length, 0);
+});

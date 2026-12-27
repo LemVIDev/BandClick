@@ -25,7 +25,15 @@ Automatic timing uses the browser's output timestamp when available, then falls 
 
 ## Song finder
 
-Open **Songs → Song finder**. Enter a title and optionally the artist or recording version. **BPM & meter** and **Bars by part** open separate searches on Google. Only the title, artist or version and search terms are in those links. BandClick uses no Google API key and does not read the results.
+Open **Songs → Song finder**, enter the title and optionally the artist, then press **Search in BandClick**. The browser sends the search to English Wikipedia and looks for explicit tempo, meter and section length information in a matching article. This works without an API key. Select the right match and tap **Use** to apply a tempo or meter. Check the recording version, especially for remixes. Individual section lengths are clues and may be incomplete.
+
+### Optional Google results
+
+1. Create a [Google Programmable Search Engine](https://programmablesearchengine.google.com/controlpanel/create) for sites you want to search. New engines search a [configured list of sites](https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html).
+2. Copy the public Search engine ID (cx) from the engine overview. Under **Google search settings**, enter that ID and choose **Save on this device**. Never enter a private key. Use **Clear** to forget the ID.
+3. Tap **Google BPM** or **Google parts** to load the [Search Element](https://developers.google.com/custom-search/docs/element) and send the query to Google. Results appear in the finder. Google controls the content. BandClick does not import those results automatically. Opening a source or setup link takes you to that site.
+
+### Saving an arrangement
 
 Enter the tempo and meter and choose the input format.
 
