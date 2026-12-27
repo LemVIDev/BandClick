@@ -559,10 +559,11 @@ input[type=checkbox]:checked { background: var(--accent); }
         <div class="row2"><button id="voiceTest" type="button">Test voice</button></div>
         <p class="note flush" id="voiceNote">Each phone speaks for itself. The countdown goes: part name, then 3, 2, 1. If it comes late, slide the timing to the right.</p>
       </div>
+      <label class="check"><input type="checkbox" id="autoLatency"> Match speaker timing in band sessions</label>
       <div class="slide">
         <label for="latency">Latency fix <span class="val"><b id="latVal">0</b> ms</span></label>
         <input type="range" id="latency" min="-150" max="150" step="1" value="0">
-        <p class="note flush">Bluetooth earphones add delay. If this device sounds late, slide to the right until it lines up with the others.</p>
+        <p class="note flush">Start at 0 ms with automatic timing. If this phone still sounds late, move right. Move left if it sounds early.</p>
       </div>
     </div>
     <div id="syncInfo" class="note"></div>
@@ -10827,14 +10828,39 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // Convert a shared server timestamp into this device's local clock.
   function toLocalTime(serverMs, offsetMs) { return serverMs - offsetMs; }
 
-  // Pick the best clock offset from ping samples: the lowest round trip is the most trustworthy.
-  // sample = { rtt, offset }  (offset = serverTime - localTime)
+  // Average the fastest five round trips to reduce jitter without including long queues.
+  // offset = serverTime - localTime, in ms.
   function bestOffset(samples) {
     if (!samples.length) return null;
-    return samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)).offset;
+    const fast = samples.slice().sort((a, b) => a.rtt - b.rtt).slice(0, 5);
+    return fast.reduce((sum, s) => sum + s.offset, 0) / fast.length;
   }
 
-  const api = { beatSec, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset };
+  // Map a desired audible instant to the Web Audio rendering clock. Both timestamp
+  // fields refer to the same output frame. performanceTime is relative to timeOrigin.
+  function speakerDelay(audio, renderTime, perfMs) {
+    try {
+      const stamp = audio.getOutputTimestamp?.();
+      if (stamp && stamp.contextTime > 0 && stamp.performanceTime > 0) {
+        const age = (perfMs - stamp.performanceTime) / 1000;
+        const delay = renderTime - (stamp.contextTime + age);
+        if (age >= -0.1 && age < 0.5 && delay >= 0 && delay < 1) return delay;
+      }
+    } catch (_) { /* Some browsers expose timestamps before the device is ready. */ }
+    // Never add these estimates on top of an output timestamp.
+    const valid = (x) => Number.isFinite(x) && x > 0 && x < 0.5 ? x : 0;
+    return valid(audio.baseLatency) + valid(audio.outputLatency);
+  }
+
+  function followClock(current, target, elapsed) {
+    // Re-anchor after a suspended audio clock. Otherwise slew by at most 2 ms/s.
+    const error = target - current;
+    if (Math.abs(error) > 0.2) return target;
+    const limit = Math.min(1, Math.max(0, elapsed)) * 0.002;
+    return current + Math.max(-limit, Math.min(limit, error));
+  }
+
+  const api = { beatSec, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset, speakerDelay, followClock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Timeline = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -10966,6 +10992,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   if (!settings.server && /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
     settings.server = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
   let role = 'solo';          // solo | host | member
+  // Preserve existing manual calibrations until the player opts into automatic timing.
+  if (settings.autoLatency == null) settings.autoLatency = !settings.latency;
   let remoteSong = null;      // song currently driven by the host (member view)
   let sessionCode = null;
   let editIdx = 0;
@@ -11092,15 +11120,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   let uiQueue = [];
   let wakeLock = null;
 
-  function startPlayback(song, o, startAtLocalMs) {
+  function updateAudioClock(p) {
+    const now = ctx.currentTime;
+    const perf = performance.now();
+    if (p.serverStart == null || ctx.state !== 'running') return;
+    const elapsed = (perf - p.lastSync) / 1000;
+    if (elapsed < 0.1 && p.committed) return;
+    p.lastSync = perf;
+    const output = p.autoLatency ? T.speakerDelay(ctx, now, perf) : 0;
+    const localStart = T.toLocalTime(p.serverStart, net.offset);
+    const target = now + (localStart - performance.timeOrigin - perf) / 1000 - output;
+    // Use the latest estimate up to the first scheduled click, then correct gradually.
+    p.startCtx = p.committed ? T.followClock(p.startCtx, target, elapsed) : target;
+    p.output = output;
+  }
+
+  function startPlayback(song, o, startAt, shared = false) {
     ensureAudio();
     stopPlayback(true);
     const it = new T.ClickIterator(song, { ...o, plain: !!song.plain });
-    const startCtx = ctx.currentTime + (startAtLocalMs - nowMs()) / 1000;
-    play = { it, song: it.song, plain: !!song.plain, startCtx, next: null, loop: !!o.loop, endAt: null, lastSec: -1, fromBar: o.fromBar || 1 };
-    play.next = it.next();
-    const lat = settings.latency / 1000;
-    while (play.next && startCtx + play.next.t - lat < ctx.currentTime - 0.01) play.next = it.next(); // late joiner: skip ahead
+    const localStart = shared ? T.toLocalTime(startAt, net.offset) : startAt;
+    const startCtx = ctx.currentTime + (localStart - nowMs()) / 1000;
+    play = { it, song: it.song, plain: !!song.plain, startCtx, next: it.next(), loop: !!o.loop,
+      endAt: null, lastSec: -1, fromBar: o.fromBar || 1, serverStart: shared ? startAt : null,
+      autoLatency: settings.autoLatency, lastSync: 0, committed: false, output: 0, pending: [] };
     timer = setInterval(schedule, 25);
     schedule();
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => (wakeLock = l)).catch(() => {}); } catch (e) {}
@@ -11109,20 +11152,32 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function schedule() {
-    if (!play) return;
-    const lat = settings.latency / 1000;
-    const ahead = settings.voice && hasVoice ? 0.15 + settings.voiceLead / 1000 + NAME_AHEAD : 0.15; // look further ahead so a voice (and the part name before the 3) can start early
-    while (play.next) {
-      const when = play.startCtx + play.next.t - lat;
-      if (when > ctx.currentTime + ahead) return;
-      const ev = play.next;
-      queueVoice(ev, when);
-      if (settings.click && !ev.mute && ev.level > 0) playTone(ev, Math.max(when, ctx.currentTime));
-      if (!ev.isSub) uiQueue.push({ at: when, ev });
-      play.lastT = when;
-      play.next = play.it.next();
-      if (!play.next) play.endAt = when + 0.6;
+    const p = play;
+    if (!p || ctx.state !== 'running' || p.endAt != null) return;
+    updateAudioClock(p);
+    const start = p.startCtx - settings.latency / 1000;
+    const now = ctx.currentTime;
+    // Speech needs seconds of notice, but keep clicks adjustable until 150 ms out.
+    const ahead = settings.voice && hasVoice ? 0.15 + settings.voiceLead / 1000 + NAME_AHEAD : 0.15;
+    while (p.next && start + p.next.t <= now + ahead) {
+      const ev = p.next;
+      p.next = p.it.next();
+      const when = start + ev.t;
+      if (when < now - 0.01) continue; // join or resume on the next beat
+      queueVoice(ev, when + p.output);
+      p.pending.push(ev);
     }
+    const clickAhead = p.serverStart == null ? ahead : 0.15;
+    while (p.pending.length && start + p.pending[0].t <= now + clickAhead) {
+      const ev = p.pending.shift();
+      const when = start + ev.t;
+      if (when < now - 0.01) continue;
+      if (settings.click && !ev.mute && ev.level > 0) playTone(ev, Math.max(when, now));
+      if (!ev.isSub) uiQueue.push({ at: when + p.output, ev });
+      p.committed = true;
+      p.lastT = when + p.output;
+    }
+    if (!p.next && !p.pending.length) p.endAt = (p.lastT ?? now) + 0.6;
   }
 
   function stopPlayback(silent) {
@@ -11333,7 +11388,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const startAt = serverNow() + l;
       const payload = { cmd: 'play', song, ...o, startAt };
       send({ t: 'cmd', payload });
-      startPlayback(song, o, startAt - net.offset);
+      startPlayback(song, o, startAt, true);
       if (play) play.cmd = payload;   // kept so a member who joins late can be caught up
     } else startPlayback(song, o, nowMs() + l);
   }
@@ -11680,7 +11735,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   drawGauge(); renderStrings(); idleReading();
 
   /* ---------------- networking + clock sync ---------------- */
-  const net = { ws: null, offset: 0, samples: [], pingTimer: null, wantCode: null, retry: null };
+  const net = { ws: null, offset: 0, samples: [], pingTimer: null, syncTimeout: null, wantCode: null, retry: null };
   const serverNow = () => nowMs() + net.offset;
   function send(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(o)); }
   function setStatus() {
@@ -11693,36 +11748,82 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function msg(t) { $('bandMsg').textContent = t || ''; }
 
-  function connect(onOpen) {
+  const READY_SAMPLES = 5;
+  function disconnectSocket() {
+    clearTimeout(net.pingTimer);
+    clearTimeout(net.retry);
+    clearTimeout(net.syncTimeout);
+    if (net.ws) {
+      net.ws.onclose = null;
+      net.ws.close();
+      net.ws = null;
+    }
+  }
+
+  function connect() {
     return new Promise((resolve, reject) => {
       const url = (settings.server || '').trim();
       if (!/^wss?:\/\//.test(url)) { msg('Enter the server address first, like ws://192.168.1.5:8080'); return reject(); }
-      try { if (net.ws) { net.ws.onclose = null; net.ws.close(); } } catch (e) {}
+      disconnectSocket();
       let ws;
       try { ws = new WebSocket(url); } catch (e) { msg('Bad server address'); return reject(); }
       net.ws = ws; net.samples = [];
-      ws.onopen = () => { startClockSync(); resolve(); };
-      ws.onerror = () => { msg("Can't reach the server. Check the address and that you are on the same Wi-Fi."); reject(); };
-      ws.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.warn('Bad message from server', err); } };
+      // Collect a few independent samples before creating/joining. This also
+      // prevents a late joiner from seeking with a zero or stale clock offset.
+      let ready = false, failed = false;
+      net.syncTimeout = setTimeout(() => {
+        if (ws !== net.ws) return;
+        failed = true;
+        msg('Could not sync the clock. Check your connection and try again.');
+        ws.close();
+        reject();
+      }, 8000);
+      ws.onopen = () => { if (ws === net.ws) startClockSync(); };
+      ws.onerror = () => {
+        if (ws !== net.ws || failed) return;
+        failed = true;
+        msg("Can't reach the server. Check the address and that you are on the same Wi-Fi.");
+      };
+      ws.onmessage = (e) => {
+        if (ws !== net.ws || ws.readyState !== WebSocket.OPEN) return;
+        try {
+          handle(JSON.parse(e.data));
+          if (!ready && net.samples.length >= READY_SAMPLES) {
+            ready = true;
+            clearTimeout(net.syncTimeout);
+            resolve();
+          }
+        } catch (err) { console.warn('Bad message from server', err); }
+      };
       ws.onclose = () => {
-        clearInterval(net.pingTimer);
-        if (role === 'member' && net.wantCode) { msg('Connection lost, reconnecting…'); net.retry = setTimeout(() => rejoin(), 2000); }
+        if (ws !== net.ws) return;
+        clearTimeout(net.syncTimeout);
+        clearTimeout(net.pingTimer);
+        if (!ready) {
+          if (!failed) msg('Disconnected before clock sync finished.');
+          return reject();
+        }
+        if (role === 'member' && net.wantCode) { msg('Connection lost, reconnecting…'); net.retry = setTimeout(rejoin, 2000); }
         else if (role === 'host') { msg('Connection lost. Host again to get a new code.'); }
       };
     });
   }
   function startClockSync() {
-    clearInterval(net.pingTimer);
+    clearTimeout(net.pingTimer);
     let n = 0;
-    const ping = () => send({ t: 'ping', c: nowMs() });
-    net.pingTimer = setInterval(() => { ping(); n++; if (n === 12) { clearInterval(net.pingTimer); net.pingTimer = setInterval(ping, 5000); } }, n < 12 ? 120 : 5000);
+    function ping() {
+      send({ t: 'ping', c: nowMs() });
+      n++;
+      net.pingTimer = setTimeout(ping, n < READY_SAMPLES ? 30 : n < 20 ? 100 : 2000);
+    }
     ping();
   }
   function handle(m) {
     if (m.t === 'pong') {
       const t1 = nowMs(); const rtt = t1 - m.c;
+      if (!Number.isFinite(rtt) || rtt < 0 || !Number.isFinite(m.s)) return;
       net.samples.push({ rtt, offset: m.s + rtt / 2 - t1 });
-      if (net.samples.length > 16) net.samples.shift();
+      if (net.samples.length > 20) net.samples.shift();
       net.offset = T.bestOffset(net.samples);
       const best = Math.min(...net.samples.map((s) => s.rtt));
       $('syncInfo').textContent = `Clock sync: best round trip ${best.toFixed(0)} ms, ${net.samples.length} samples`;
@@ -11732,7 +11833,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const grew = m.n > (net.n || 0);
       net.n = m.n; setStatus();
       // someone joined while a click is running: send the same start again, they skip ahead to the current beat
-      if (grew && role === 'host' && play && play.cmd) setTimeout(() => { if (role === 'host' && play && play.cmd) send({ t: 'cmd', payload: play.cmd }); }, 400);
+      if (grew && role === 'host' && play && play.cmd) send({ t: 'cmd', payload: play.cmd });
     }
     else if (m.t === 'error') { msg(m.error); net.wantCode = null; }
     else if (m.t === 'host-left') { msg('Host disconnected. Waiting…'); }
@@ -11742,12 +11843,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         if (play && play.cmdStart != null && play.cmdStart === m.startAt) return;   // same start as the one already playing (host re-sent it)
         const { t: _t, cmd: _c, song, startAt, ...opts } = m;   // every other field is a playback option, so new options reach members too
         remoteSong = song; renderSections(); applyMode();
-        startPlayback(song, opts, startAt - net.offset);
+        startPlayback(song, opts, startAt, true);
         if (play) play.cmdStart = startAt;
       } else if (m.cmd === 'stop') stopPlayback();
     }
   }
-  function rejoin() { connect().then(() => send({ t: 'join', code: net.wantCode })).catch(() => { net.retry = setTimeout(rejoin, 3000); }); }
+  function rejoin() {
+    if (!net.wantCode || role !== 'member') return;
+    connect().then(() => send({ t: 'join', code: net.wantCode })).catch(() => {
+      if (net.wantCode && role === 'member') net.retry = setTimeout(rejoin, 3000);
+    });
+  }
 
   $('serverUrl').value = settings.server || '';
   $('serverUrl').addEventListener('input', (e) => { settings.server = e.target.value.trim(); saveSettings(); });
@@ -11773,9 +11879,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   $('joinBtn').addEventListener('click', () => joinWith($('codeInput').value));
   function leave() {
-    net.wantCode = null; clearTimeout(net.retry);
-    try { if (net.ws) { net.ws.onclose = null; net.ws.close(); } } catch (e) {}
-    clearInterval(net.pingTimer);
+    net.wantCode = null;
+    disconnectSocket();
+    $('syncInfo').textContent = '';
     if (play) stopPlayback();
     role = 'solo'; sessionCode = null; remoteSong = null; net.n = 0;
     setStatus(); renderSongSelect(); renderSections(); setPlayingUI(false); showReady();
@@ -11829,6 +11935,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
   $('soundSel').value = settings.sound;
   $('soundSel').addEventListener('change', (e) => { settings.sound = e.target.value; saveSettings(); });
+  $('autoLatency').checked = settings.autoLatency;
+  $('autoLatency').addEventListener('change', (e) => {
+    settings.autoLatency = e.target.checked;
+    if (play) {
+      play.autoLatency = settings.autoLatency;
+      play.committed = false; // Apply a deliberate calibration change on the next unscheduled beat.
+    }
+    saveSettings();
+  });
   $('latency').value = settings.latency; $('latVal').textContent = settings.latency;
   $('latency').addEventListener('input', (e) => { settings.latency = +e.target.value; $('latVal').textContent = settings.latency; saveSettings(); });
 

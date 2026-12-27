@@ -50,7 +50,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
-    if (m.t === 'ping') return send(ws, { t: 'pong', c: m.c, s: Date.now() });
+    if (m.t === 'ping') return send(ws, { t: 'pong', c: m.c, s: performance.timeOrigin + performance.now() });
     if (m.t === 'create') {
       drop(ws);
       const code = newCode();
