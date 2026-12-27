@@ -313,7 +313,7 @@ label.inline select { width: auto; min-width: 100px; margin: 0; }
 #finderForm small { color: var(--muted); float: right; font-size: 12px; font-weight: 400; }
 #finderForm .note { font-size: 13px; line-height: 1.45; }
 .finder-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-#finderForm #lookup { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; font-size: 16px; }
+#finderForm #lookup { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 15px; }
 #lookup svg { width: 19px; height: 19px; stroke-width: 2.4; }
 #lookupResults { margin-top: 14px; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
 #lookupResults label { color: var(--muted); }
@@ -322,14 +322,22 @@ label.inline select { width: auto; min-width: 100px; margin: 0; }
 #facts .fact strong { font: 650 23px var(--numbers); color: var(--accent); }
 #facts .fact button { color: var(--accent); background: var(--accent-soft); padding: 0 14px; font-size: 14px; }
 #facts .note { margin: 6px 0 10px; }
-#facts a, #googleSetup a { color: var(--muted); text-underline-offset: 3px; font-size: 13px; }
-#facts a:hover, #googleSetup a:hover { color: var(--accent); }
+#facts a { color: var(--muted); text-underline-offset: 3px; font-size: 13px; }
+#facts a:hover { color: var(--accent); }
 #finderForm #googleSetup summary { color: var(--muted); cursor: pointer; display: list-item; font-size: 14px; font-weight: 550; padding: 10px 0; letter-spacing: 0; }
 #googleSetup button, #googleLookup .finder-row button { padding-inline: 10px; font-weight: 600; font-size: 14px; }
-#googleLookup .finder-row button { flex: 1; background: var(--accent-soft); color: var(--accent); }
-#googleLookup { margin-top: 12px; }
-#googleResults { background: white; color: black; color-scheme: light; overflow-wrap: anywhere; }
+#googleLookup .finder-row button { flex: 1; min-height: 48px; font-size: 15px; padding-inline: 4px; }
+#googleResults { color: black; color-scheme: light; overflow-wrap: anywhere; }
+#googleResults .gsc-control-cse:has(.gsc-results-wrapper-overlay) { padding: 0; border: none; background: transparent; }
 #googleResults :is(button, input) { min-height: initial; padding: initial; }
+/* Keep Google's results readable alongside thumbnails on narrow screens. */
+@media (max-width: 640px) {
+  #googleResults .gsc-results-wrapper-overlay {
+    left: 2%; width: 96%; padding: 44px 12px 12px; border-radius: 14px;
+  }
+  #googleResults .gsc-results-close-btn { top: 16px; right: 16px; z-index: 1; }
+  #googleResults .gsc-results-close-btn::after { content: ""; position: absolute; inset: -16px; }
+}
 .finder-timing { display: grid; grid-template-columns: .85fr 1fr 1fr; gap: 8px; margin-top: 17px; border-top: 1px solid var(--line); padding-top: 16px; }
 .finder-timing label { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 #finderForm .format label { margin: 0; font-size: 16px; letter-spacing: -.4px; }
@@ -635,33 +643,33 @@ body.onstage { overflow: hidden; }
         <label>Artist or version <small>Optional</small>
           <input id="finderArtist" type="text" placeholder="Artist, studio version, radio edit…" maxlength="160">
         </label>
-        <button type="button" id="lookup" class="big go">
+        <div id="googleLookup">
+          <div class="finder-row">
+            <button type="button" class="go" id="findTempo">Google BPM</button>
+            <button type="button" class="go" id="findBars">Google parts</button>
+          </div>
+          <p class="note" id="googleNote" role="status"></p>
+          <div id="googleResults"></div>
+        </div>
+        <button type="button" id="lookup" class="wide">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
-          Search in BandClick
+          Search Wikipedia
         </button>
-        <p class="note" id="lookupNote" role="status">Check Wikipedia for tempo, meter and any published section lengths.</p>
+        <p class="note" id="lookupNote" role="status">Look for tempo, meter and published section lengths.</p>
         <div id="lookupResults" class="hide">
           <label id="recordingLabel">Matching article<select id="recording"></select></label>
           <div id="facts"></div>
         </div>
         <details id="googleSetup">
           <summary>Google search settings</summary>
+          <p class="note">BandClick includes a search engine. To override it on this device, enter a public search engine ID. Never enter an API key.</p>
           <label>Public search engine ID (cx)
-            <input id="engineId" type="text" autocomplete="off" spellcheck="false" placeholder="Optional engine ID" maxlength="90">
+            <input id="engineId" type="text" autocomplete="off" spellcheck="false" placeholder="BandClick default" maxlength="90">
           </label>
-          <p class="note">Use a <a href="https://programmablesearchengine.google.com/controlpanel/create" target="_blank" rel="noopener noreferrer">Programmable Search Engine</a> to search selected sites here. Only enter a public ID. Never enter an API key.</p>
-          <button type="button" id="engineSave">Save on this device</button>
-          <button type="button" id="engineClear" class="ghost">Clear</button>
+          <button type="button" id="engineSave">Save on device</button>
+          <button type="button" id="engineClear" class="ghost">Use default</button>
           <p class="note" role="status" id="engineNote"></p>
         </details>
-        <div class="hide" id="googleLookup">
-          <div class="finder-row">
-            <button type="button" id="findTempo">Google BPM</button>
-            <button type="button" id="findBars">Google parts</button>
-          </div>
-          <p class="note" id="googleNote" role="status"></p>
-          <div id="googleResults"></div>
-        </div>
         <div class="finder-timing">
           <label>BPM<input id="finderBpm" type="number" inputmode="numeric" min="20" max="400" required placeholder="120"></label>
           <label>Beats per bar<input id="finderBeats" type="number" inputmode="numeric" min="1" max="32" value="4" required></label>
@@ -12142,14 +12150,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
 
-  // Optional public Programmable Search ID. Google renders its own results.
+  // The public Programmable Search ID is shared across devices unless overridden.
   // Load its script only after an explicit Google search, never during playback setup.
   const validEngine = id => /^(?:[a-f0-9]{12,24}|[0-9]{10,26}:[a-z0-9_-]{3,30})$/i.test(id);
-  let engineId = store.get('bc.googleEngine', '');
+  const defaultEngine = '36287197a2684435b';
+  const savedEngine = store.get('bc.googleEngine', '');
+  let engineId = typeof savedEngine === 'string' && validEngine(savedEngine) ? savedEngine : defaultEngine;
   let loadedEngine, googleReady, googleQuery = 0;
   function displayEngine() {
     $('engineId').value = engineId;
-    $('googleLookup').classList.toggle('hide', !validEngine(engineId));
     $('googleResults').classList.add('hide');
     $('googleNote').textContent = '';
   }
@@ -12159,14 +12168,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       $('engineNote').textContent = 'Enter the public cx ID from your Google search engine settings.';
       return;
     }
-    if (!store.set('bc.googleEngine', id)) {
+    if (!store.set('bc.googleEngine', id === defaultEngine ? '' : id)) {
       $('engineNote').textContent = 'Cannot save settings in this browser.';
       return;
     }
-    engineId = id;
+    engineId = id || defaultEngine;
     displayEngine();
-    $('engineNote').textContent = id ? 'Saved on this device.' : 'Search ID cleared.';
-    if (id) $('googleSetup').open = false;
+    $('engineNote').textContent = loadedEngine && loadedEngine !== engineId
+      ? 'Saved. Reload BandClick to switch engines.'
+      : engineId === defaultEngine ? 'Using the BandClick search engine.' : 'Saved on this device.';
   }
   $('engineSave').addEventListener('click', () => changeEngine($('engineId').value.trim()));
   $('engineId').addEventListener('keydown', e => {
@@ -12183,7 +12193,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         clearTimeout(timer);
         try {
           const api = window.google.search.cse.element;
-          api.render({ div: 'googleResults', tag: 'searchresults-only', gname: 'songResults' });
+          api.render({
+            div: 'googleResults', tag: 'searchresults-only', gname: 'songResults',
+            attributes: { mobileLayout: matchMedia('(max-width: 640px)').matches ? 'forced' : 'enabled' }
+          });
           resolve(api.getElement('songResults'));
         } catch (error) { reject(error); }
       } };
@@ -12210,15 +12223,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     try {
       const control = await loadGoogle();
       if (version !== revision || id !== googleQuery || loadedEngine !== engineId) return;
-      control.execute([searchTitle.value.trim(), searchArtist.value.trim(), topic].filter(Boolean).join(' '));
-      note.textContent = 'Results from sites in your search engine.';
+      const title = searchTitle.value.trim();
+      const exactTitle = '"' + title.replaceAll('"', '') + '"';
+      control.execute([exactTitle, searchArtist.value.trim(), topic].filter(Boolean).join(' '));
+      note.textContent = 'Enter any timing you find below.';
     } catch {
       if (version !== revision || id !== googleQuery || loadedEngine !== engineId) return;
       note.textContent = 'Google Search could not load. Check your engine ID, then reload BandClick.';
     }
   }
   $('findTempo').addEventListener('click', () => searchGoogle('BPM time signature'));
-  $('findBars').addEventListener('click', () => searchGoogle('song structure bars per section verse chorus'));
+  $('findBars').addEventListener('click', () => searchGoogle('song structure bars verse chorus'));
 
   function updatePartHint() {
     const timed = partMode.value === 'times';

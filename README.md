@@ -25,13 +25,18 @@ Automatic timing uses the browser's output timestamp when available, then falls 
 
 ## Song finder
 
-Open **Songs → Song finder**, enter the title and optionally the artist, then press **Search in BandClick**. The browser sends the search to English Wikipedia and looks for explicit tempo, meter and section length information in a matching article. This works without an API key. Select the right match and tap **Use** to apply a tempo or meter. Check the recording version, especially for remixes. Individual section lengths are clues and may be incomplete.
+Open **Songs → Song finder** and enter a song title. Add the artist or version to narrow the results. No API key is required.
 
-### Optional Google results
+- **Google BPM** searches for tempo and time signature. **Google parts** searches for section lengths. Both show results inside BandClick. Close the results with **×** and enter the timing you find below. Opening a source link takes you to that site.
+- **Search Wikipedia** checks English Wikipedia for published timing information. Select the matching article, then tap **Use** to apply the tempo or meter.
 
-1. Create a [Google Programmable Search Engine](https://programmablesearchengine.google.com/controlpanel/create) for sites you want to search. New engines search a [configured list of sites](https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html).
-2. Copy the public Search engine ID (cx) from the engine overview. Under **Google search settings**, enter that ID and choose **Save on this device**. Never enter a private key. Use **Clear** to forget the ID.
-3. Tap **Google BPM** or **Google parts** to load the [Search Element](https://developers.google.com/custom-search/docs/element) and send the query to Google. Results appear in the finder. Google controls the content. BandClick does not import those results automatically. Opening a source or setup link takes you to that site.
+Check that the results match your recording. Section counts are often incomplete. BandClick does not copy Google results into the song automatically.
+
+### Google search settings
+
+BandClick uses the shared Google Programmable Search Engine by default. Only tapping a Google search button loads the [Google Search Element](https://developers.google.com/custom-search/docs/element) and sends the query to Google. Results depend on the sites selected in the [search engine control panel](https://programmablesearchengine.google.com/controlpanel/all).
+
+To use a different engine on one device, open **Google search settings**, enter its public search engine ID (cx) and tap **Save on device**. Never enter a private key. Tap **Use default** to restore the shared engine. If you already ran a Google search, reload BandClick after switching engines.
 
 ### Saving an arrangement
 
