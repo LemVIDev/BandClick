@@ -1,5 +1,13 @@
 # BandClick
 
+**One band. One click.**
+
+BandClick gives bands and worship teams a budget-friendly way to share a click track without investing in an expensive in-ear monitor (IEM) setup. Each musician can use their own phone and earphones to follow the same beat, count-ins and song cues.
+
+BandClick handles timing cues only. For a personal mix of live vocals and instruments, you’ll still need a monitoring system.
+
+## Running the server
+
 Run the server with Node 18 or newer. Install dependencies with `npm install` and run `npm start`. The default port is 8080. Set `PORT` to use a different one. Run the timing and Song Finder tests with `node --test`.
 
 ## Stage view
