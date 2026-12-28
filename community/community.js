@@ -61,35 +61,36 @@ const recordUse = (() => {
       db=window.supabase.createClient(BC_CONFIG.url,BC_CONFIG.key)
     }
     user=(await get(db.auth.getSession())).session?.user
-    const auth=()=>{if(!user)throw Error('Sign in first.')}
+    // Only create a guest when a visitor first needs ownership.
+    async function identity(){
+      const session=(await get(db.auth.getSession())).session
+      if(session) return user=session.user
+      const {data,error}=await db.auth.signInAnonymously()
+      if(error?.code==='anonymous_provider_disabled')throw Error('Guest contributions are temporarily unavailable. You can still browse and save songs.')
+      if(error)throw error
+      return user=data.user
+    }
     const home=()=>{single=creator=list=filter='';view='Newest';return show()}
     button(dialog,'All songs',home)
-    if(!user){
-      const email=add(dialog,'input','')
-      email.type='email'
-      email.placeholder='Email'
-      const password=add(dialog,'input','')
-      password.type='password'
-      password.placeholder='Password'
-      for(const [label,method] of [['Sign in','signInWithPassword'],['Create account','signUp']]){
-        button(dialog,label,async()=>{
-          const result=await get(db.auth[method]({email:email.value.trim(),password:password.value,options:{emailRedirectTo:location.origin}}))
-          if(!result.session)alert('Check your email to confirm your account before signing in.')
-          await show()
-        })
-      }
-    }else{
-      button(dialog,'My uploads',()=>{creator=user.id;single=filter=list='';view='Newest';return show()})
-      button(dialog,'Sign out',async()=>{await get(db.auth.signOut());await home()})
-      button(dialog,'My profile',async()=>{
+    button(dialog,'Trending',()=>{single=creator=list=filter='';view='Trending';return show()})
+    button(dialog,'Favorites',()=>{single=creator=list=filter='';view='Favorites';return show()})
+    button(dialog,'My uploads',async()=>{
+      if(!user){alert('No uploads in this browser yet.');return}
+      creator=user.id;single=filter=list='';view='Newest';await show()
+    })
+    if(user && !user.is_anonymous)button(dialog,'Sign out',async()=>{await get(db.auth.signOut());await home()})
+    if(!user || user.is_anonymous)add(dialog,'small','Guest access stays in this browser. Clearing site data removes access to your uploads and setlists.').style.cssText='display:block;color:var(--muted);margin:10px 4px'
+    {
+      button(dialog,'Display name',async()=>{
         const name=prompt('Public creator name')
-        if(name?.trim()){await get(table('profiles').upsert({id:user.id,name:name.trim()}));creator=user.id;list=single='';await show()}
+        if(name?.trim()){await identity();await get(table('profiles').upsert({id:user.id,name:name.trim()}));creator=user.id;list=single='';await show()}
       })
       button(dialog,'New setlist',async()=>{
         const title=prompt('Setlist name')
         if(!title)return
         const visibility=prompt('Enter private or public','private')
         if(!visibility)return
+        await identity()
         await get(table('lists').insert({title,visibility}))
         await home()
       })
@@ -109,8 +110,8 @@ const recordUse = (() => {
         await get(table('lists').delete().eq('id',active.id));await home()
       })
     }
-    if(user && !list){
-      button(dialog,'Publish saved song to community',async()=>{
+    if(!list){
+      const publish=button(dialog,'＋ Publish song',async()=>{
         if(dirty)throw Error('Save changes in the editor first.')
         const s=score(songs[editIdx])
         const artist=prompt('Artist for '+s.name)
@@ -121,9 +122,16 @@ const recordUse = (() => {
         if(!['public','unlisted'].includes(visibility))return
         const listed=visibility==='public'
         if(!confirm('Publish '+s.name+' as '+visibility+'?'))return
+        await identity()
+        if(!(await get(table('profiles').select('id').eq('id',user.id))).length){
+          const name=prompt('Public display name (optional)','')
+          if(name===null)return
+          if(name.trim())await get(table('profiles').upsert({id:user.id,name:name.trim()}))
+        }
         await get(table('tracks').insert({score:s,title:s.name,artist,description,listed}))
         creator=user.id;single=filter='';view='Newest';await show()
       })
+      publish.className='go'
     }
     const search=add(dialog,'input','')
     search.placeholder='Search title, artist or creator'
@@ -203,20 +211,18 @@ const recordUse = (() => {
         }
         if(!t.listed)continue
         async function react(change){
-          auth()
+          await identity()
           await get(table('feedback').upsert({track:t.id,owner:user.id,...change}))
           await show()
         }
         button(row,me?.favorite?'♥ Saved':'♡ Favorite',()=>react({favorite:!me?.favorite}))
         button(row,'Rate '+(me?.rating||''),()=>{
-          auth()
           const rating=prompt('Stars from 1 to 5')
           if(/^[1-5]$/.test(rating))return react({rating:+rating})
         })
         button(row,'Report',async()=>{
-          auth()
           const reason=prompt('What needs correcting?')
-          if(reason){await get(table('reports').insert({track:t.id,reason}));alert('Report submitted')}
+          if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));alert('Report submitted')}
         })
         if(user){
           const pick=add(row,'select','')
