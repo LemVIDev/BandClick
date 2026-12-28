@@ -310,11 +310,11 @@ const recordUse = (() => {
     if(error)throw error
     return user=data.user
   }
-  async function publishSaved(){
+  async function publishSaved(index=editIdx){
     if(!songs.length)throw Error('Save a song first.')
     if(dirty)throw Error('Save your edits before publishing.')
     await connect()
-    const fields=[['saved','Saved song','saved',editIdx],...details()]
+    const fields=[['saved','Saved song','saved',index],...details()]
     if(!user || !(await get(table('profiles').select('id').eq('id',user.id))).length)
       fields.push(['name','Public display name (optional)',60])
     fields.push(['visibility','Visibility',[
@@ -459,7 +459,7 @@ const recordUse = (() => {
           if(play && play===preview){stopPlayback();return}
             if(play||role!=='solo')throw Error('Stop playback and leave the live session before previewing.')
             ensureAudio()
-            startPlayback({...s,sections:[{...s.sections[0],bars:2}]},{countIn:0,fromBar:1},nowMs()+150)
+            startPlayback({...s,sections:[{...s.sections[0],bars:2}]},{countIn:0,fromBar:1,preview:true},nowMs()+150)
             recordUse({communityId:t.id})
 
           preview=play
@@ -513,7 +513,7 @@ const recordUse = (() => {
           })
           expand.setAttribute('aria-expanded','false')
           control(foot,'save','Save copy',()=>{
-            songs.push({...s,communityId:t.id})
+            songs.push({...s,communityId:t.id,editedAt:Date.now()})
             if(!saveSongs()){songs.pop();throw Error('Browser storage full')}
             afterEdit()
             notify('Saved to My Songs')
@@ -582,6 +582,170 @@ const recordUse = (() => {
     sort.onchange=()=>{view=sort.value;show().catch(e=>notify(e.message))}
     render()
   }
+  // Local library. Browsing and editing must not depend on a network request.
+  const editor=$('editor')
+  const shelf=el('section',{id:'mySongs','aria-label':'Saved songs'})
+  const tabs=el('div',{class:'songNav'})
+  finderPanel.before(tabs,shelf)
+  const myTab=button(tabs,'My Songs',()=>selectView(true))
+  const editTab=button(tabs,'Editor',()=>selectView(false))
+  button(tabs,'Community',show)
+  const searchLocal=add(shelf,'input','')
+  searchLocal.type='search'
+  searchLocal.placeholder='Search saved songs'
+  searchLocal.setAttribute('aria-label','Search saved songs')
+  const caption=block(shelf,'localCaption')
+  const count=add(caption,'span','')
+  const order=add(caption,'select','')
+  order.setAttribute('aria-label','Sort saved songs')
+  for(const text of ['Recently edited','Song name','Tempo'])order.add(new Option(text,text))
+  const results=block(shelf,'localResults')
+  let expanded=songs[editIdx],localPreview
+  function endSample(){
+    if(localPreview && play===localPreview)stopPlayback()
+    localPreview=null
+  }
+  function selectView(local){
+    if(local && dirty && !confirmLeave())return
+    if(local && dirty){loadDraft();renderEditor()}
+    endSample()
+    finderPanel.open=false
+    editor.hidden=local
+    shelf.hidden=!local
+    myTab.setAttribute('aria-pressed',String(local))
+    editTab.setAttribute('aria-pressed',String(!local))
+    if(local){expanded=songs[editIdx];drawSongs()}
+    else renderEditor()
+    window.scrollTo(0,0)
+  }
+  function updateLocal(index,replacement){
+    const next=songs.slice()
+    if(replacement)next[index]=replacement
+    else next.splice(index,1)
+    if(!store.set('bc.songs',next))throw Error('Could not save. Check browser storage.')
+    songs=next
+    if(!replacement){
+      if(settings.selected>index)settings.selected--
+      else if(settings.selected===index)settings.selected=0
+      if(editIdx>index)editIdx--
+      editIdx=Math.min(editIdx,songs.length-1)
+      saveSettings()
+    }
+    expanded=replacement||songs[editIdx]
+    loadDraft();afterEdit();renderEditor();drawSongs()
+  }
+  function drawSongs(){
+    results.replaceChildren()
+    const q=searchLocal.value.trim().toLowerCase()
+    const matches=songs.map((song,i)=>({song,i})).filter(({song})=>song.name.toLowerCase().includes(q))
+    matches.sort(({song:a},{song:b})=>order.value==='Song name'?a.name.localeCompare(b.name):
+      order.value==='Tempo'?a.bpm-b.bpm:(b.editedAt||0)-(a.editedAt||0))
+    count.textContent=matches.length+(matches.length===1?' song':' songs')
+    if(!matches.length)add(results,'p','No songs match your search.')
+    for(const {song,i} of matches){
+      const card=add(results,'article','')
+      const row=block(card,'localRow')
+      const art=button(row,'',()=>{
+        if(play && play===localPreview){endSample();return}
+        if(play||role!=='solo')throw Error('Stop playback and leave the live session before previewing.')
+        ensureAudio()
+        startPlayback({...song,sections:[{...song.sections[0],bars:2}]},{countIn:0,fromBar:1,preview:true},nowMs()+150)
+        localPreview=play
+        const playing=play
+        art.lastChild.replaceWith(icon('stop',true))
+        art.setAttribute('aria-label','Stop preview')
+        const timer=setInterval(()=>{
+          if(!art.isConnected||play!==playing||!play){
+            clearInterval(timer)
+            art.lastChild.replaceWith(icon('play',true))
+            art.setAttribute('aria-label','Preview '+song.name)
+          }
+        },150)
+      })
+      art.className='lib-art'
+      art.setAttribute('aria-label','Preview '+song.name)
+      art.append(icon('play',true))
+      cover(art,song.communityId||song.name.split(/\s+[—–-]\s+/)[0])
+      const info=button(row,'',()=>{
+        expanded=expanded===song?null:song
+        for(const entry of results.children){
+          const selected=entry===card && expanded===song
+          entry.lastChild.hidden=!selected
+          entry.querySelector('.localTitle').setAttribute('aria-expanded',String(selected))
+          entry.querySelector('.localEdit').hidden=!selected
+        }
+      })
+      info.className='localTitle'
+      info.setAttribute('aria-expanded',String(expanded===song))
+      const [title,...artist]=song.name.split(/\s+[—–-]\s+/)
+      add(info,'strong',title)
+      if(artist.length)add(info,'span',artist.join(' — '))
+      const meta=add(info,'span','')
+      meta.className='localMeta'
+      add(meta,'b',song.bpm+' BPM')
+      add(meta,'span',song.beats+'/'+song.den)
+      const bars=song.sections.reduce((sum,part)=>sum+Number(part.bars),0)
+      add(meta,'span',bars+(bars===1?' bar':' bars'))
+      const edit=button(row,'Edit',()=>{editIdx=i;loadDraft();selectView(false)})
+      edit.className='localEdit'
+      edit.hidden=expanded!==song
+      const commands=block(card,'localCommands')
+      commands.hidden=expanded!==song
+      control(commands,'edit','Rename',async()=>{
+        const v=await sheet('Rename song','Save',[['name','Song name',120,song.name,true]])
+        if(v)updateLocal(i,{...song,name:v.name,editedAt:Date.now()})
+      })
+      const duplicate=button(commands,'Duplicate',()=>{
+        const copy={...clone(song),name:song.name+' copy',editedAt:Date.now()}
+        searchLocal.value=''
+        updateLocal(songs.length,copy)
+      })
+      const glyph=icon('parts')
+      glyph.firstChild.setAttribute('d','M9 9h12v12H9zM5 15H3V3h12v2')
+      duplicate.prepend(glyph)
+      const publish=button(commands,'Publish',()=>publishSaved(i))
+      const up=icon('save')
+      up.firstChild.setAttribute('d','M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5')
+      publish.prepend(up)
+      const del=control(commands,'remove','Delete',async()=>{
+        if(await sheet('Delete song?','Delete',[],song.name+' will be removed from this browser.',true))updateLocal(i,null)
+      })
+      del.disabled=songs.length<2
+    }
+  }
+  searchLocal.oninput=drawSongs
+  order.onchange=drawSongs
+  dialog.addEventListener('close',()=>{if(!shelf.hidden)drawSongs()})
+  $('newSong').addEventListener('click',()=>{if(!shelf.hidden)selectView(false)})
+  document.querySelector('[data-tab="songs"]').addEventListener('click',()=>{
+    if(!dirty)selectView(true)
+  })
+  document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',endSample))
+  add(document.head,'style',`
+    #editor[hidden],#mySongs [hidden],#mySongs[hidden]{display:none!important}
+    .songNav,.localCaption,.localRow,.localCommands,.localMeta{display:flex;align-items:center}
+    .songNav{border-bottom:1px solid var(--line);margin:-10px 0 16px}
+    .songNav button,#mySongs button{margin:0!important;padding:0;background:none}
+    .songNav button{flex:1;border-radius:0;font-size:14px;color:var(--muted);min-height:46px;border-bottom:2px solid transparent}
+    .songNav button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+    #mySongs input[type=search]{width:100%;height:44px;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:13px;padding:0 14px;font:16px var(--font)}
+    .localCaption{justify-content:space-between;color:var(--muted);font-size:13px;margin:3px 0}
+    .localCaption .bc-choice{width:auto;border:0;font-size:13px;padding-right:4px!important}
+    #mySongs article{border-radius:18px;border:1px solid var(--line);background:var(--surface);margin-bottom:10px;padding:0 12px}
+    .localRow{gap:12px;min-height:90px}
+    #mySongs .lib-art{position:relative;overflow:hidden;flex:none;width:56px;height:56px;display:grid;place-items:center;background:var(--cover);border-radius:13px}
+    #mySongs .localTitle{flex:1;min-width:0;text-align:left;display:grid;gap:3px;padding:12px 0;color:var(--muted);font:14px var(--font);overflow-wrap:anywhere}
+    .localTitle strong{font-size:17px;color:var(--text)}
+    .localTitle[aria-expanded=false] strong:after{content:'⌄';float:right;color:var(--muted)}
+    .localMeta{gap:4px 10px;flex-wrap:wrap;font:600 12px var(--numbers);margin-top:3px}
+    .localMeta b,.localCommands button:nth-child(3){color:var(--accent)}
+    #mySongs .localEdit{background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;align-self:flex-start;min-height:36px;padding:0 14px;margin-top:14px!important}
+    .localCommands{border-top:1px solid var(--line);padding:8px 0}
+    .localCommands button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;min-height:54px}
+    .localCommands button:last-child{color:var(--danger)}
+    @media(max-width:370px){.localRow{gap:8px}#mySongs .lib-art{width:44px;height:44px}.localMeta{gap:4px;font-size:11px}#mySongs .localEdit{padding:0 9px}.localCommands button{font-size:11px}}
+  `)
+
   if(single)setTimeout(()=>open.click(),0)
   return song=>{
     if(db&&user&&song.communityId)table('feedback').upsert({track:song.communityId,owner:user.id,used:new Date().toISOString()}).then(()=>{},()=>{})
