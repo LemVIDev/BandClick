@@ -1,6 +1,5 @@
 const recordUse = (() => {
   const dialog = document.createElement('dialog')
-  dialog.style.cssText='width:min(94vw,680px);max-height:85dvh;overflow:auto;padding:20px;background:#131b24;color:white;border:1px solid #455563;border-radius:18px'
   document.body.append(dialog)
   let db,user,view='Newest',filter='',creator='',list='',single=new URLSearchParams(location.search).get('track')
   function add(parent,tag,label){
@@ -28,13 +27,123 @@ const recordUse = (() => {
   }
   open.parentElement.style.flexWrap='wrap'
   dialog.id='communityLibrary'
-  const style=add(document.head,'style',`
-    #communityLibrary::backdrop{background:#02060bd9}
-    #communityLibrary :is(input,select){width:100%;margin:5px 0;min-height:44px}
-    #communityLibrary button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-    #communityLibrary h2{margin:12px 0}
-    #communityLibrary article p{color:#c3d2de}
+  dialog.setAttribute('aria-label','Community library')
+  add(document.head,'style',`
+    #communityLibrary{width:min(100%,660px);max-width:100%;height:min(92dvh,920px);max-height:100dvh;padding:0;border-radius:24px;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin}
+    #communityLibrary::backdrop,.lib-more::backdrop{background:#050605bf;backdrop-filter:blur(5px)}
+    @media(max-width:600px){#communityLibrary{height:100dvh;border-radius:0;border:none!important}}
+    #communityLibrary button,.lib-more button{background:none;margin:0!important;min-height:42px;padding:0;border-radius:9px;color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 14px var(--font)}
+    #communityLibrary button:hover,.lib-more button:hover{background:var(--surface-2)}
+    .lib-head,.lib-tools,.lib-nav,.lib-top,.lib-foot,.lib-caption,.lib-meta,.lib-line{display:flex;align-items:center}
+    .lib-head{gap:6px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+    #communityLibrary h2{font:700 21px/1.1 var(--font);margin:0;letter-spacing:-.7px;flex:1}
+    .lib-icon{display:block;width:20px;height:20px;flex:none}
+    #communityLibrary .lib-round,.lib-more .lib-round{width:42px;flex:none;color:var(--muted)}
+    #communityLibrary .lib-publish{padding:0 12px;background:var(--accent);color:var(--accent-ink);font-weight:700;border-radius:22px;min-height:38px}
+    .lib-tools{margin:14px 16px 0;gap:10px}
+    .lib-search{display:flex;align-items:center;flex:1;min-width:0;border-radius:14px;background:var(--surface-2);color:var(--muted);padding:0 12px}
+    #communityLibrary .lib-search input{min-width:0;width:100%;border:none;background:none;padding:0 0 0 10px;height:46px;margin:0}
+    .lib-search:focus-within{outline:1px solid var(--accent)}
+    #communityLibrary .lib-search input:focus{outline:none}
+    #communityLibrary .lib-tools .lib-round{background:var(--surface-2);height:46px;width:46px;border-radius:14px}
+    .lib-nav{margin:6px 16px 0;gap:15px;justify-content:space-between;overflow:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+    #communityLibrary .lib-nav button{white-space:nowrap;color:var(--muted);border-radius:0;border-bottom:2px solid transparent;min-height:46px;font-size:clamp(12px,3.5vw,15px)}
+    #communityLibrary .lib-nav button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+    .lib-caption{margin:8px 16px;gap:8px;justify-content:space-between;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+    #communityLibrary .lib-caption .bc-choice{width:auto;flex:none;margin:0;min-height:40px;color:var(--text);font-size:13px;padding:0 4px}
+    .lib-rows{padding:0 14px calc(24px + env(safe-area-inset-bottom))}
+    #communityLibrary article{padding:14px 14px 0;background:var(--surface);border:1px solid var(--line);border-radius:18px;margin:0 0 12px;overflow-wrap:anywhere}
+    .lib-top{gap:12px}
+    #communityLibrary .lib-art{width:62px;height:62px;position:relative;overflow:hidden;border-radius:13px;flex:none;color:white;background:var(--cover)}
+    .lib-art>svg:first-child{position:absolute;width:100%;height:100%;inset:0}
+    .lib-art .lib-icon{position:relative;background:#0a0c09c9;border:1px solid #ffffff50;padding:8px;width:36px;height:36px;border-radius:50%}
+    .lib-info{flex:1;min-width:0}
+    #communityLibrary article h3{font:700 18px/1.2 var(--font);letter-spacing:-.45px;color:var(--text);text-transform:none;margin:0}
+    .lib-artist{color:var(--muted);font-size:14px;margin:3px 0 7px}
+    .lib-meta{flex-wrap:wrap;gap:6px 11px;font:600 12px var(--numbers);color:var(--muted)}
+    .lib-meta b{color:var(--accent)}
+    #communityLibrary .lib-top .lib-round{align-self:flex-start;margin:-8px -10px 0 0!important}
+    .lib-line{font-size:13px;color:var(--muted);gap:6px;flex-wrap:wrap;margin:6px 0}
+    #communityLibrary .lib-line button{color:var(--text);font-size:13px;min-height:34px;max-width:100%;overflow-wrap:anywhere}
+    .lib-foot{border-top:1px solid var(--line);gap:12px;min-height:50px}
+    #communityLibrary .lib-foot button{font-size:13px}
+    #communityLibrary .lib-foot button:first-child{margin-right:auto!important;color:var(--muted)}
+    #communityLibrary .lib-foot .lib-round{margin-right:-8px!important}
+    #communityLibrary .lib-foot [aria-pressed=true]{color:var(--accent)}
+    .lib-parts{padding:8px 0 14px;font-size:14px}
+    .lib-parts p{white-space:pre-line;color:var(--muted)}
+    .lib-parts div{display:flex;justify-content:space-between;gap:8px;padding:7px 0}
+    .lib-parts small{white-space:nowrap;color:var(--muted)}
+    .lib-more{width:min(100%,440px);max-width:100%;max-height:85dvh;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;color:var(--text);overscroll-behavior:contain}
+    @media(max-width:600px){.lib-more{margin:auto auto 0;border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+    .lib-more h2{font:700 19px var(--font);flex:1;margin:0;overflow-wrap:anywhere}
+    .lib-more .lib-top{padding:0 4px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+    .lib-more>button,.lib-more>.bc-choice{width:100%;justify-content:flex-start;gap:14px;padding:0 10px;min-height:50px;font-size:16px}
+    .lib-more>button svg{color:var(--muted)}
+    .lib-more>.bc-choice{justify-content:space-between;border:none}
+    .lib-more>button.danger,.lib-more>button.danger svg{color:var(--danger)}
+    .lib-more small{display:block;color:var(--muted);line-height:1.5;margin:14px 10px}
+    .lib-empty{padding:32px 12px;text-align:center;color:var(--muted)}
+    @media(max-width:360px){#communityLibrary h2{font-size:18px}.lib-nav{gap:10px}.lib-foot{gap:6px}.lib-head{padding-inline:6px}}
   `)
+  const paths={
+    back:'M20 12H4m7-7-7 7 7 7',close:'M6 6l12 12M18 6 6 18',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+    plus:'M12 5v14M5 12h14',more:'M4 12h.1M12 12h.1M20 12h.1',
+    heart:'M12 21 3.5 12C-2 4 7 0 12 6c5-6 14-2 8.5 6Z',
+    play:'M7 4 20 12 7 20Z',stop:'M5 5h14v14H5Z',
+    save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+    parts:'M3 6h18M3 12h13M3 18h8',lists:'M3 5h15M3 10h10M3 15h7m8-3v9m-4-4h8',
+    link:'M10 14l4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m2-4 3-3a4 4 0 0 0-6-6l-3 3',
+    star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
+    edit:'M4 16 17 3l4 4L8 20l-5 1Z',flag:'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
+    remove:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+    user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'
+  }
+  function icon(key,fill=false){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+    svg.setAttribute('viewBox','0 0 24 24')
+    svg.setAttribute('class','lib-icon')
+    svg.setAttribute('aria-hidden','true')
+    svg.innerHTML='<path stroke="currentColor" stroke-width="'+(key==='more'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round" fill="'+(fill?'currentColor':'none')+'" d="'+paths[key]+'"/>'
+    return svg
+  }
+  function block(parent,style){
+    const el=add(parent,'div','')
+    el.className=style
+    return el
+  }
+  function control(parent,key,label,fn,compact=false){
+    const el=button(parent,compact?'':label,fn)
+    el.prepend(icon(key))
+    if(compact){el.className='lib-round';el.setAttribute('aria-label',label);el.title=label}
+    return el
+  }
+  function actions(title){
+    const panel=add(document.body,'dialog','')
+    panel.className='lib-more'
+    panel.setAttribute('aria-label',title)
+    const head=block(panel,'lib-top')
+    add(head,'h2',title)
+    control(head,'close','Close menu',()=>panel.close(),true)
+    panel.onclose=()=>panel.remove()
+    panel.onkeydown=e=>e.stopPropagation()
+    panel.showModal()
+    function item(key,name,fn){
+      const b=control(panel,key,name,()=>{panel.close();return fn()})
+      if(key==='remove')b.className='danger'
+    }
+    return {panel,item}
+  }
+  function cover(el,id){
+    const n=Array.from(id).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0)
+    const [base,ink]=[['#374d1e','#ceff62'],['#403473','#c8a4ff'],['#853920','#ffb885'],['#13535b','#62e2de'],['#832e51','#ff95ba']][n%5]
+    el.style.setProperty('--cover',base)
+    const graphic=icon('parts')
+    graphic.setAttribute('viewBox','0 0 64 64')
+    graphic.innerHTML=Array.from({length:27},(_,i)=>'<ellipse cx="32" cy="32" rx="'+(8+i*1.6)+'" ry="'+(3+i*.86)+'" transform="rotate('+(n%180+i*3)+' 32 32)" fill="none" stroke="'+ink+'" stroke-width="1.25"/>').join('')
+    el.prepend(graphic)
+  }
   add(document.head,'style',`
     .bc-form{width:min(100%,460px);max-width:100%;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:24px;padding:22px;box-shadow:0 20px 70px #0009}
     .bc-form::backdrop{background:#050605bc;backdrop-filter:blur(4px)}
@@ -226,28 +335,56 @@ const recordUse = (() => {
     await sheet(listed?'Published to Community':'Unlisted song published',null,[],s.name+' is in My uploads. Your local copy is unchanged.')
     await show()
   }
+
+  let revision=0
   async function show(){
+    const current=++revision
     if(!dialog.open)dialog.showModal()
     dialog.replaceChildren()
-    button(dialog,'Close',()=>dialog.close())
-    add(dialog,'h2','Community library')
+    dialog.scrollTop=0
+    const head=block(dialog,'lib-head')
+    control(head,'back','Close library',()=>dialog.close(),true)
+    add(head,'h2','Community')
+    control(head,'plus','Publish',publishSaved).className='lib-publish'
+    const busy=add(dialog,'p','Loading songs…')
+    busy.className='lib-empty'
     await connect()
     const home=()=>{single=creator=list=filter='';view='Newest';return show()}
-    button(dialog,'All songs',home)
-    button(dialog,'Trending',()=>{single=creator=list=filter='';view='Trending';return show()})
-    button(dialog,'Favorites',()=>{single=creator=list=filter='';view='Favorites';return show()})
-    button(dialog,'My uploads',async()=>{
-      if(!user){notify('No uploads in this browser yet.');return}
-      creator=user.id;single=filter=list='';view='Newest';await show()
-    })
-    if(user && !user.is_anonymous)button(dialog,'Sign out',async()=>{await get(db.auth.signOut());await home()})
-    if(!user || user.is_anonymous)add(dialog,'small','Guest access stays in this browser. Clearing site data removes access to your uploads and setlists.').style.cssText='display:block;color:var(--muted);margin:10px 4px'
-    {
-      button(dialog,'Display name',async()=>{
+    const lists=await get(table('lists').select('*').order('title'))
+    const active=lists.find(x=>x.id===list)
+    const [tracks,profiles,stats,mine,entries]=await Promise.all([
+      single && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(single)
+        ? get(db.rpc('bc_link',{link_id:single}).select('*,bc_verified(track)'))
+        : get(table('tracks').select('*,bc_verified(track)').order('created',{ascending:false})),
+      get(table('profiles').select('*')),get(db.rpc('bc_stats')),
+      user?get(table('feedback').select('*')):[],
+      list?get(table('entries').select('*').eq('list',list).order('added')):[]
+    ])
+    const names=new Map(profiles.map(p=>[p.id,p.name]))
+
+    if(current!==revision)return
+    busy.remove()
+    control(head,'user','Profile settings',()=>{
+      const {panel,item}=actions('Your profile')
+    if(user && !user.is_anonymous)item("back",'Sign out',async()=>{await get(db.auth.signOut());await home()})
+    if(!user || user.is_anonymous)add(panel,'small','Guest access stays in this browser. Clearing site data removes access to your uploads and setlists.').style.cssText='display:block;color:var(--muted);margin:10px 4px'
+      item("edit",'Display name',async()=>{
         const name=(await sheet('Display name','Save',[['name','Public name',60,'',true]]))?.name
         if(name?.trim()){await identity();await get(table('profiles').upsert({id:user.id,name:name.trim()}));creator=user.id;list=single='';await show()}
       })
-      button(dialog,'New setlist',async()=>{
+
+    },true)
+    const tools=block(dialog,'lib-tools')
+    const field=block(tools,'lib-search')
+    field.append(icon('search'))
+    const search=add(field,'input','')
+    search.type='search'
+    search.placeholder='Song, artist or creator'
+    search.setAttribute('aria-label','Search songs')
+    search.value=filter
+    function setlists(){
+      const {panel,item}=actions('Setlists')
+      item("plus",'New setlist',async()=>{
         const values=await sheet('New setlist','Create setlist',[
           ['title','Setlist name',100,'',true],
           ['visibility','Visibility',[
@@ -261,44 +398,40 @@ const recordUse = (() => {
         await get(table('lists').insert({title,visibility}))
         await home()
       })
-    }
-    const lists=await get(table('lists').select('*').order('title'))
-    const active=lists.find(x=>x.id===list)
-    const menu=add(dialog,'select','')
+    const menu=add(panel,'select','')
     menu.setAttribute('aria-label','Setlist')
     menu.add(new Option('Browse setlists',''))
     for(const l of lists)menu.add(new Option(l.title+' · '+l.visibility,l.id))
     menu.value=list
-    menu.onchange=()=>{list=menu.value;creator=single=filter='';view='Newest';show().catch(e=>notify(e.message))}
-    if(active){
-      add(dialog,'h3',active.title)
-      if(active.owner===user?.id)button(dialog,'Delete setlist',async()=>{
+    menu.onchange=()=>{panel.close();list=menu.value;creator=single=filter='';view='Newest';show().catch(e=>notify(e.message))}
+      if(active && active.owner===user?.id)item('remove','Delete setlist',async()=>{
         if(!await sheet('Delete setlist?','Delete',[],active.title+' will be removed. Published songs will remain.',true))return
         await get(table('lists').delete().eq('id',active.id));await home()
       })
+
     }
-    if(!list){
-      const publish=button(dialog,'＋ Publish song',publishSaved)
-      publish.className='go'
+    control(tools,'lists','Setlists',setlists,true)
+    const nav=block(dialog,'lib-nav')
+    function tab(label,isActive,fn){
+      button(nav,label,fn).setAttribute('aria-pressed',String(isActive))
     }
-    const search=add(dialog,'input','')
-    search.placeholder='Search title, artist or creator'
-    search.value=filter
-    const sort=add(dialog,'select','')
+    const browsing=!creator&&!single&&!list
+    tab('All songs',browsing&&view!=='Favorites'&&view!=='Trending',home)
+    for(const name of ['Trending','Favorites'])tab(name,browsing&&view===name,()=>{
+      single=creator=list=filter='';view=name;return show()
+    })
+    tab('My uploads',!!creator&&creator===user?.id,async()=>{
+      if(!user)return notify('No uploads in this browser yet.')
+      creator=user.id;single=filter=list='';view='Newest';await show()
+    })
+    const caption=block(dialog,'lib-caption')
+    const count=add(caption,'span','')
+    const sort=add(caption,'select','')
     sort.setAttribute('aria-label','Library order')
-    for(const v of ['Newest','Trending','Most used','Favorites'])sort.add(new Option(v,v))
+    const order=list?'Setlist order':'Newest'
+    for(const v of [order,'Most used','Trending','Favorites'])sort.add(new Option(v,v===order?'Newest':v))
     sort.value=view
-    const rows=add(dialog,'div','')
-    const [tracks,profiles,stats,mine,entries]=await Promise.all([
-      single && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(single)
-        ? get(db.rpc('bc_link',{link_id:single}).select('*,bc_verified(track)'))
-        : get(table('tracks').select('*,bc_verified(track)').order('created',{ascending:false})),
-      get(table('profiles').select('*')),get(db.rpc('bc_stats')),
-      user?get(table('feedback').select('*')):[],
-      list?get(table('entries').select('*').eq('list',list).order('added')):[]
-    ])
-    const names=new Map(profiles.map(p=>[p.id,p.name]))
-    if(creator)add(dialog,'h3','Songs by '+(names.get(creator)||'BandClick member'))
+    const rows=block(dialog,'lib-rows')
     const ids=entries.map(e=>e.track)
     const metric=new Map(stats.map(s=>[s.track_id,s]))
     function render(){
@@ -311,81 +444,142 @@ const recordUse = (() => {
       const key=view==='Trending'?'recent':'plays'
       if(['Trending','Most used'].includes(view))matches.sort((a,b)=>(metric.get(b.id)?.[key]||0)-(metric.get(a.id)?.[key]||0))
       else if(list)matches.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id))
-      if(!matches.length)add(rows,'p','No accessible songs match.')
+
+      const source=active?.title || (creator?'Songs by '+(names.get(creator)||'BandClick member'):'')
+      count.textContent=(source?source+' · ':'')+matches.length+(matches.length===1?' song':' songs')
+      if(!matches.length)add(rows,'p',filter?'No songs match your search.':view==='Favorites'?'Tap a heart to save a favorite.':'No songs here yet.').className='lib-empty'
       for(const t of matches){
         const row=add(rows,'article','')
-        row.style.cssText='border-top:1px solid #475563;margin-top:14px;padding:12px 0;overflow-wrap:anywhere'
         const stat=metric.get(t.id),me=mine.find(m=>m.track===t.id)
-        add(row,'h3',t.title+' · '+t.artist+(t.bc_verified?.track?' ✓ Verified':''))
-        if(!t.listed)add(row,'small','Unlisted · Anyone with the link')
-        if(t.description)add(row,'p',t.description)
-        button(row,names.get(t.owner)||'BandClick member',()=>{creator=t.owner;single=filter='';return show()})
+        const top=block(row,'lib-top')
         let s
-        try{s=score(t.score)}catch{add(row,'p','Invalid arrangement')}
-        if(s){
-          add(row,'p',s.bpm+' BPM · '+s.beats+'/'+s.den+' · '+(stat?.stars||'–')+' ★ · '+(stat?.plays||0)+' players')
-          const preview=add(row,'details','')
-          add(preview,'summary','Arrangement')
-          add(preview,'p',s.sections.map(x=>x.name+' × '+x.bars).join(' → '))
-          button(row,'Preview 2 bars',()=>{
+        try{s=score(t.score)}catch{}
+        const art=button(top,'',()=>{
+          if(!s)return
+          if(play && play===preview){stopPlayback();return}
             if(play||role!=='solo')throw Error('Stop playback and leave the live session before previewing.')
             ensureAudio()
             startPlayback({...s,sections:[{...s.sections[0],bars:2}]},{countIn:0,fromBar:1},nowMs()+150)
             recordUse({communityId:t.id})
+
+          preview=play
+          art.lastChild.replaceWith(icon('stop',true))
+          art.setAttribute('aria-label','Stop preview')
+          const timer=setInterval(()=>{
+            if(!art.isConnected || play!==preview || !play){
+              clearInterval(timer)
+              art.lastChild.replaceWith(icon('play',true))
+              art.setAttribute('aria-label','Preview 2 bars')
+            }
+          },150)
+        })
+        let preview=null
+        art.className='lib-art'
+        art.setAttribute('aria-label','Preview 2 bars')
+        art.disabled=!s
+        art.append(icon('play',true))
+        cover(art,t.id)
+        const info=block(top,'lib-info')
+        const suffix=t.artist && [' — ',' – ',' - '].map(d=>d+t.artist).find(end=>t.title.toLowerCase().endsWith(end.toLowerCase()))
+        const title=suffix?t.title.slice(0,-suffix.length):t.title
+        add(info,'h3',title)
+        if(t.artist)add(info,'div',t.artist).className='lib-artist'
+        const meta=block(info,'lib-meta')
+        if(s){
+          add(meta,'b',s.bpm+' BPM')
+          add(meta,'span',s.beats+'/'+s.den)
+          add(meta,'span',s.sections.reduce((n,x)=>n+Number(x.bars),0)+' bars')
+        }else add(meta,'span','Invalid arrangement')
+        const line=block(row,'lib-line')
+        add(line,'span','By')
+        button(line,names.get(t.owner)||'BandClick member',()=>{creator=t.owner;single=filter=list='';view='Newest';return show()})
+        if(t.bc_verified?.track)add(line,'span','✓ Verified')
+        if(!t.listed)add(line,'span','· Unlisted')
+        if(stat?.stars)add(line,'span','· ★ '+stat.stars)
+        if(+stat?.plays)add(line,'span','· '+stat.plays+(+stat.plays===1?' player':' players'))
+        const foot=block(row,'lib-foot')
+        if(s){
+          const parts=block(row,'lib-parts')
+          parts.hidden=true
+          if(t.description)add(parts,'p',t.description)
+          for(const part of s.sections){
+            const entry=add(parts,'div','')
+            add(entry,'span',part.name)
+            add(entry,'small',part.bars+(part.bars===1?' bar':' bars'))
+          }
+          const expand=control(foot,'parts','Arrangement',()=>{
+            parts.hidden=!parts.hidden
+            expand.setAttribute('aria-expanded',String(!parts.hidden))
           })
-          button(row,'Save a copy',()=>{
+          expand.setAttribute('aria-expanded','false')
+          control(foot,'save','Save copy',()=>{
             songs.push({...s,communityId:t.id})
             if(!saveSongs()){songs.pop();throw Error('Browser storage full')}
             afterEdit()
             notify('Saved to My Songs')
           })
         }
-        button(row,'Copy link',()=>navigator.clipboard.writeText(location.origin+location.pathname+'?track='+t.id))
-        if(t.owner===user?.id){
-          button(row,'Update arrangement',async()=>{
-            if(dirty)throw Error('Save your edits first.')
-            const updated=score(songs[editIdx])
-            const values=await sheet('Update arrangement','Replace',details(t),
-              'Replace '+t.title+' with '+updated.name+'? This clears verification.')
-            if(!values)return
-            const {artist,description}=values
-            await get(table('tracks').update({title:updated.name,score:updated,artist,description}).eq('id',t.id))
-            await show()
-          })
-          button(row,'Unpublish',async()=>{
-            if(await sheet('Unpublish song?','Unpublish',[],t.title+' will be removed from the library and all setlists.',true)){await get(table('tracks').delete().eq('id',t.id));await home()}
-          })
-        }
-        if(!t.listed)continue
         async function react(change){
           await identity()
           await get(table('feedback').upsert({track:t.id,owner:user.id,...change}))
+          const offset=dialog.scrollTop
           await show()
+          dialog.scrollTop=offset
         }
-        button(row,me?.favorite?'♥ Saved':'♡ Favorite',()=>react({favorite:!me?.favorite}))
-        button(row,'Rate '+(me?.rating||''),async()=>{
-          const choices=[1,2,3,4,5].map(n=>[String(n),n+' ★'])
-          const rating=(await sheet('Rate song','Save rating',[['rating','Stars',choices,String(me?.rating||'')]],t.title))?.rating
-          if(/^[1-5]$/.test(rating))return react({rating:+rating})
-        })
-        button(row,'Report',async()=>{
-          const reason=(await sheet('Report song','Send report',[['reason','What needs correcting?',500,'',true]],t.title))?.reason
-          if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));notify('Report submitted')}
-        })
-        if(user){
-          const pick=add(row,'select','')
-          pick.add(new Option('Add to setlist',''))
-          for(const l of lists.filter(l=>l.owner===user.id))pick.add(new Option(l.title,l.id))
-          pick.onchange=()=>{if(pick.value)get(table('entries').insert({list:pick.value,track:t.id})).then(show).catch(e=>notify(e.message))}
-          if(active?.owner===user.id&&ids.includes(t.id))button(row,'Remove from setlist',async()=>{
-            await get(table('entries').delete().match({list,track:t.id}));await show()
-          })
 
+        if(t.listed){
+          const heart=control(foot,'heart',me?.favorite?'Remove favorite':'Favorite',()=>react({favorite:!me?.favorite}),true)
+          heart.setAttribute('aria-pressed',String(!!me?.favorite))
+          if(me?.favorite)heart.firstChild.replaceWith(icon('heart',true))
         }
+        control(top,'more','More actions for '+title,()=>{
+          const {panel,item}=actions(title)
+          item('link','Copy link',async()=>{
+            await navigator.clipboard.writeText(location.origin+location.pathname+'?track='+t.id)
+            notify('Link copied')
+          })
+          if(t.owner===user?.id){
+            item('edit','Update arrangement',async()=>{
+              if(dirty)throw Error('Save your edits first.')
+              const updated=score(songs[editIdx])
+              const values=await sheet('Update arrangement','Replace',details(t),
+                'Replace '+t.title+' with '+updated.name+'? This clears verification.')
+              if(!values)return
+              const {artist,description}=values
+              await get(table('tracks').update({title:updated.name,score:updated,artist,description}).eq('id',t.id))
+              await show()
+            })
+          }
+          if(t.listed){
+            item('star','Rate '+(me?.rating||''),async()=>{
+              const choices=[1,2,3,4,5].map(n=>[String(n),n+' ★'])
+              const rating=(await sheet('Rate song','Save rating',[['rating','Stars',choices,String(me?.rating||'')]],t.title))?.rating
+              if(/^[1-5]$/.test(rating))return react({rating:+rating})
+            })
+            item('flag','Report',async()=>{
+              const reason=(await sheet('Report song','Send report',[['reason','What needs correcting?',500,'',true]],t.title))?.reason
+              if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));notify('Report submitted')}
+            })
+            if(user){
+              const pick=add(panel,'select','')
+              pick.add(new Option('Add to setlist',''))
+              for(const l of lists.filter(l=>l.owner===user.id))pick.add(new Option(l.title,l.id))
+              pick.onchange=()=>{if(!pick.value)return;panel.close();get(table('entries').insert({list:pick.value,track:t.id})).then(show).catch(e=>notify(e.message))}
+              if(active?.owner===user.id&&ids.includes(t.id))item('remove','Remove from setlist',async()=>{
+                await get(table('entries').delete().match({list,track:t.id}));await show()
+              })
+            }
+          }
+          if(t.owner===user?.id){
+            item('remove','Unpublish',async()=>{
+              if(await sheet('Unpublish song?','Unpublish',[],t.title+' will be removed from the library and all setlists.',true)){await get(table('tracks').delete().eq('id',t.id));await home()}
+            })
+          }
+        },true)
       }
     }
     search.oninput=()=>{filter=search.value;render()}
-    sort.onchange=()=>{view=sort.value;render()}
+    sort.onchange=()=>{view=sort.value;show().catch(e=>notify(e.message))}
     render()
   }
   if(single)setTimeout(()=>open.click(),0)
