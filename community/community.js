@@ -20,6 +20,16 @@ const recordUse = (() => {
     return b
   }
   const open=button($('newSong').parentNode,'Community library',show)
+  open.style.flex='1 0 100%'
+  open.parentElement.style.flexWrap='wrap'
+  dialog.id='communityLibrary'
+  const style=add(document.head,'style',`
+    #communityLibrary::backdrop{background:#02060bd9}
+    #communityLibrary :is(input,select){width:100%;margin:5px 0;min-height:44px}
+    #communityLibrary button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+    #communityLibrary h2{margin:12px 0}
+    #communityLibrary article p{color:#c3d2de}
+  `)
   async function get(q){
     const {data,error}=await q
     if(error)throw error
@@ -42,6 +52,8 @@ const recordUse = (() => {
       if(!window.supabase)await new Promise((resolve,reject)=>{
         const script=document.createElement('script')
         script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js'
+        script.integrity='sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil'
+        script.crossOrigin='anonymous'
         script.onload=resolve
         script.onerror=()=>reject(Error('Cannot load Supabase. Check your connection.'))
         document.head.append(script)
@@ -61,12 +73,13 @@ const recordUse = (() => {
       password.placeholder='Password'
       for(const [label,method] of [['Sign in','signInWithPassword'],['Create account','signUp']]){
         button(dialog,label,async()=>{
-          const result=await get(db.auth[method]({email:email.value.trim(),password:password.value}))
+          const result=await get(db.auth[method]({email:email.value.trim(),password:password.value,options:{emailRedirectTo:location.origin}}))
           if(!result.session)alert('Check your email to confirm your account before signing in.')
           await show()
         })
       }
     }else{
+      button(dialog,'My uploads',()=>{creator=user.id;single=filter=list='';view='Newest';return show()})
       button(dialog,'Sign out',async()=>{await get(db.auth.signOut());await home()})
       button(dialog,'My profile',async()=>{
         const name=prompt('Public creator name')
@@ -91,15 +104,25 @@ const recordUse = (() => {
     menu.onchange=()=>{list=menu.value;creator=single=filter='';view='Newest';show().catch(e=>alert(e.message))}
     if(active){
       add(dialog,'h3',active.title)
+      if(active.owner===user?.id)button(dialog,'Delete setlist',async()=>{
+        if(!confirm('Delete this setlist? Published songs will remain.'))return
+        await get(table('lists').delete().eq('id',active.id));await home()
+      })
     }
     if(user && !list){
       button(dialog,'Publish saved song to community',async()=>{
         if(dirty)throw Error('Save changes in the editor first.')
         const s=score(songs[editIdx])
         const artist=prompt('Artist for '+s.name)
-        if(artist===null||!confirm('Publish '+s.name+' to '+'everyone'+'?'))return
-        await get(table('tracks').insert({score:s,title:s.name,artist}))
-        await show()
+        if(artist===null)return
+        const description=prompt('Version or arrangement notes (optional)','')
+        if(description===null)return
+        const visibility=prompt('Enter public or unlisted (anyone with the link)','public')
+        if(!['public','unlisted'].includes(visibility))return
+        const listed=visibility==='public'
+        if(!confirm('Publish '+s.name+' as '+visibility+'?'))return
+        await get(table('tracks').insert({score:s,title:s.name,artist,description,listed}))
+        creator=user.id;single=filter='';view='Newest';await show()
       })
     }
     const search=add(dialog,'input','')
@@ -111,7 +134,9 @@ const recordUse = (() => {
     sort.value=view
     const rows=add(dialog,'div','')
     const [tracks,profiles,stats,mine,entries]=await Promise.all([
-      get(table('tracks').select('*,bc_verified(track)').order('created',{ascending:false})),
+      single && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(single)
+        ? get(db.rpc('bc_link',{link_id:single}).select('*,bc_verified(track)'))
+        : get(table('tracks').select('*,bc_verified(track)').order('created',{ascending:false})),
       get(table('profiles').select('*')),get(db.rpc('bc_stats')),
       user?get(table('feedback').select('*')):[],
       list?get(table('entries').select('*').eq('list',list).order('added')):[]
@@ -123,7 +148,7 @@ const recordUse = (() => {
     function render(){
       rows.replaceChildren()
       const matches=tracks.filter(t=>
-        (!single||single===t.id)&&(!creator||creator===t.owner)&&
+        (t.listed||single===t.id||creator===user?.id)&&(!single||single===t.id)&&(!creator||creator===t.owner)&&
         (!list||ids.includes(t.id))&&
         (view!=='Favorites'||mine.some(m=>m.track===t.id&&m.favorite))&&
         [t.title,t.artist,names.get(t.owner)].join(' ').toLowerCase().includes(filter.toLowerCase()))
@@ -136,6 +161,8 @@ const recordUse = (() => {
         row.style.cssText='border-top:1px solid #475563;margin-top:14px;padding:12px 0;overflow-wrap:anywhere'
         const stat=metric.get(t.id),me=mine.find(m=>m.track===t.id)
         add(row,'h3',t.title+' · '+t.artist+(t.bc_verified?.track?' ✓ Verified':''))
+        if(!t.listed)add(row,'small','Unlisted · Anyone with the link')
+        if(t.description)add(row,'p',t.description)
         button(row,names.get(t.owner)||'BandClick member',()=>{creator=t.owner;single=filter='';return show()})
         let s
         try{s=score(t.score)}catch{add(row,'p','Invalid arrangement')}
@@ -144,6 +171,12 @@ const recordUse = (() => {
           const preview=add(row,'details','')
           add(preview,'summary','Arrangement')
           add(preview,'p',s.sections.map(x=>x.name+' × '+x.bars).join(' → '))
+          button(row,'Preview 2 bars',()=>{
+            if(play||role!=='solo')throw Error('Stop playback and leave the live session before previewing.')
+            ensureAudio()
+            startPlayback({...s,sections:[{...s.sections[0],bars:2}]},{countIn:0,fromBar:1},nowMs()+150)
+            recordUse({communityId:t.id})
+          })
           button(row,'Save a copy',()=>{
             songs.push({...s,communityId:t.id})
             if(!saveSongs()){songs.pop();throw Error('Browser storage full')}
@@ -152,6 +185,23 @@ const recordUse = (() => {
           })
         }
         button(row,'Copy link',()=>navigator.clipboard.writeText(location.origin+location.pathname+'?track='+t.id))
+        if(t.owner===user?.id){
+          button(row,'Update arrangement',async()=>{
+            if(dirty)throw Error('Save your edits first.')
+            const updated=score(songs[editIdx])
+            if(!confirm('Replace '+t.title+' with the saved song '+updated.name+'? This clears verification.'))return
+            const artist=prompt('Artist',t.artist)
+            if(artist===null)return
+            const description=prompt('Version or notes',t.description)
+            if(description===null)return
+            await get(table('tracks').update({title:updated.name,score:updated,artist,description}).eq('id',t.id))
+            await show()
+          })
+          button(row,'Unpublish',async()=>{
+            if(confirm('Remove this publication from all setlists?')){await get(table('tracks').delete().eq('id',t.id));await home()}
+          })
+        }
+        if(!t.listed)continue
         async function react(change){
           auth()
           await get(table('feedback').upsert({track:t.id,owner:user.id,...change}))
@@ -176,9 +226,7 @@ const recordUse = (() => {
           if(active?.owner===user.id&&ids.includes(t.id))button(row,'Remove from setlist',async()=>{
             await get(table('entries').delete().match({list,track:t.id}));await show()
           })
-          if(t.owner===user.id)button(row,'Unpublish',async()=>{
-            if(confirm('Remove this publication from all setlists?')){await get(table('tracks').delete().eq('id',t.id));await home()}
-          })
+
         }
       }
     }
