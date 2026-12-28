@@ -11764,7 +11764,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('voiceTest').disabled = true;
     setPlayingUI(true);
     prepareStage();
-    showStage(true);
+    if (!o.preview) showStage(true);
   }
 
   function schedule() {
@@ -12255,7 +12255,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function saveDraft() {
     if (!dirty) return;
     const fixed = sanitizeSong(draft);
-    songs[editIdx] = clone(draft);
+    songs[editIdx] = {...clone(draft), editedAt:Date.now()};
     const ok = saveSongs(); afterEdit(); draft = clone(songs[editIdx]); dirty = !ok;
     renderEditor();
     const st = $('saveStatus');
@@ -12439,12 +12439,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   $('newSong').addEventListener('click', () => {
     if (!confirmLeave()) return;
     songs.push({ name: 'New song', bpm: 120, beats: 4, den: 4, sub: 1, accent: '2111', sections: [{ name: 'Intro', bars: 4 }, { name: 'Verse', bars: 8 }] });
-    editIdx = songs.length - 1; saveSongs(); afterEdit(); loadDraft(); renderEditor();
+    editIdx = songs.length - 1; songs[editIdx].editedAt=Date.now(); saveSongs(); afterEdit(); loadDraft(); renderEditor();
   });
   $('dupSong').addEventListener('click', () => {
     if (!confirmLeave()) return;
     const c = clone(songs[editIdx]); c.name += ' copy'; songs.push(c);
-    editIdx = songs.length - 1; saveSongs(); afterEdit(); loadDraft(); renderEditor();
+    editIdx = songs.length - 1; songs[editIdx].editedAt=Date.now(); saveSongs(); afterEdit(); loadDraft(); renderEditor();
   });
   $('delSong').addEventListener('click', () => {
     if (songs.length < 2) return;
@@ -12877,7 +12877,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
   function saveNewSong(name, parsed, errorNode) {
     if (!confirmLeave()) return false;
-    const song = { name, ...parsed, sub: 1, accent: '2' + '1'.repeat(parsed.beats - 1) };
+    const song = { name, ...parsed, editedAt:Date.now(), sub: 1, accent: '2' + '1'.repeat(parsed.beats - 1) };
     songs.push(song);
     if (!saveSongs()) {
       songs.pop();
@@ -12894,6 +12894,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     afterEdit();
     loadDraft();
     renderEditor();
+    if ($('editor').hidden) document.querySelector('.songNav button:nth-child(2)')?.click();
     finder.reset();
     resetLookup();
     updatePartHint();
