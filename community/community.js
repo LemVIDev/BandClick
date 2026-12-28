@@ -15,7 +15,7 @@ const recordUse = (() => {
     b.style.margin='4px'
     b.onclick=async()=>{
       b.disabled=true
-      try {await fn()} catch(err){alert(err.message)} finally {b.disabled=false}
+      try {await fn()} catch(err){notify(err.message)} finally {b.disabled=false}
     }
     return b
   }
@@ -30,6 +30,115 @@ const recordUse = (() => {
     #communityLibrary h2{margin:12px 0}
     #communityLibrary article p{color:#c3d2de}
   `)
+  add(document.head,'style',`
+    .bc-form{width:min(100%,460px);max-width:100%;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:24px;padding:22px;box-shadow:0 20px 70px #0009}
+    .bc-form::backdrop{background:#050605bc;backdrop-filter:blur(4px)}
+    .bc-form form{display:grid;gap:17px;min-width:0;grid-template-columns:minmax(0,1fr)}
+    .bc-form h2{font:700 23px/1.2 var(--font);margin:0;display:flex;align-items:center;gap:12px}
+    .bc-form h2:before{content:"";width:3px;height:25px;border-radius:5px;background:var(--accent);margin:0 10px;box-shadow:-5px 0 0 -0.5px var(--accent),5px 0 0 -0.5px var(--accent);transform:scaleY(.85)}
+    .bc-form p{margin:0;font:500 15px/1.4 var(--font);color:var(--muted);overflow-wrap:anywhere}
+    .bc-form label,.bc-form legend{display:block;font:600 14px var(--font);color:var(--text);padding:0}
+    .bc-form input[type=text],.bc-form textarea{display:block;background:var(--bg);color:var(--text);padding:12px 14px;margin-top:7px;width:100%;border:1px solid var(--line-strong);border-radius:12px;font:16px/1.4 var(--font);resize:vertical}
+    .bc-form :is(input,textarea):focus{outline:2px solid var(--accent);outline-offset:1px}
+    .bc-form fieldset{min-width:0;margin:0;padding:0;border:none}
+    .bc-form .choices,.bc-form .actions{display:flex;gap:8px;margin-top:8px}
+    .bc-form .choices label,.bc-form .actions button{flex:1;min-width:0}
+    .bc-form .choices label{position:relative;cursor:pointer}
+    .bc-form .choices input{position:absolute;opacity:0}
+    .bc-form .choices span{display:grid;place-items:center;min-height:46px;border:1px solid var(--line-strong);border-radius:12px;color:var(--muted);font-size:16px;background:var(--surface-2)}
+    .bc-form .choices input:checked+span{color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
+    .bc-form .choices input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+    .bc-form small{display:block;color:var(--muted);margin-top:8px;font:14px/1.4 var(--font)}
+    .bc-form .actions button{min-height:48px;font-weight:700;padding:8px}
+    .bc-form .actions .remove{background:var(--danger);color:var(--danger-ink)}
+    @media(max-width:560px){
+      .bc-form{margin:auto auto 0;border-radius:24px 24px 0 0;padding:14px 20px calc(20px + env(safe-area-inset-bottom))}
+      .bc-form:before{content:"";display:block;width:38px;height:4px;border-radius:3px;margin:0 auto 20px;background:var(--line-strong)}
+    }
+    @media(prefers-reduced-motion:no-preference){.bc-form[open]{animation:bc-rise .18s ease-out}}
+  `)
+  function sheet(title,action,fields=[],message='',danger=false){
+    return new Promise(resolve=>{
+      const panel=add(document.body,'dialog','')
+      panel.className='bc-form'
+      const form=add(panel,'form','')
+      form.noValidate=true
+      const heading=add(form,'h2',title)
+      heading.id='bc-'+crypto.randomUUID()
+      panel.setAttribute('aria-labelledby',heading.id)
+      if(message)add(form,'p',message)
+      for(const [name,label,config,value='',required=false] of fields){
+        if(Array.isArray(config)){
+          const group=add(form,'fieldset','')
+          add(group,'legend',label)
+          const choices=add(group,'div','')
+          choices.className='choices'
+          const hint=add(group,'small','')
+          for(const [key,text,detail] of config){
+            const option=add(choices,'label','')
+            const radio=add(option,'input','')
+            radio.type='radio'
+            radio.name=name
+            radio.value=key
+            radio.checked=key===value
+            radio.onchange=()=>{hint.textContent=detail||''}
+            if(radio.checked)radio.onchange()
+            add(option,'span',text)
+          }
+          continue
+        }
+        const field=add(form,'label',label)
+        const input=add(field,config>200?'textarea':'input','')
+        if(config<=200)input.type='text'
+        input.name=name
+        input.value=value
+        input.maxLength=config
+        input.required=required
+        input.placeholder=label.split(' (')[0]
+      }
+      const error=add(form,'p','')
+      error.setAttribute('role','alert')
+      error.style.color='var(--danger)'
+      error.hidden=true
+      const actions=add(form,'div','')
+      actions.className='actions'
+      if(action){
+        const cancel=add(actions,'button','Cancel')
+        cancel.type='button'
+        cancel.onclick=()=>panel.close()
+      }
+      const submit=add(actions,'button',action||'Done')
+      submit.type='submit'
+      submit.className=danger?'remove':'go'
+      let result=null
+      form.onsubmit=e=>{
+        e.preventDefault()
+        if(form.elements.namedItem('rating') && !form.querySelector('[name=rating]:checked')){
+          error.textContent='Choose a star rating.'
+          error.hidden=false
+          return
+        }
+        for(const input of form.querySelectorAll('[required]')){
+          if(!input.value.trim()){
+            error.textContent='Please enter '+input.parentElement.firstChild.textContent.toLowerCase()+'.'
+            error.hidden=false
+            input.focus()
+            return
+          }
+        }
+        result=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
+        panel.close()
+      }
+      panel.onkeydown=e=>e.stopPropagation()
+      panel.onclose=()=>{panel.remove();resolve(result)}
+      panel.showModal()
+    })
+  }
+  const notify=message=>sheet('Community library',null,[],message)
+  const details=(track={})=>[
+    ['artist','Artist',120,track.artist],
+    ['description','Arrangement notes (optional)',500,track.description]
+  ]
   async function get(q){
     const {data,error}=await q
     if(error)throw error
@@ -75,21 +184,26 @@ const recordUse = (() => {
     button(dialog,'Trending',()=>{single=creator=list=filter='';view='Trending';return show()})
     button(dialog,'Favorites',()=>{single=creator=list=filter='';view='Favorites';return show()})
     button(dialog,'My uploads',async()=>{
-      if(!user){alert('No uploads in this browser yet.');return}
+      if(!user){notify('No uploads in this browser yet.');return}
       creator=user.id;single=filter=list='';view='Newest';await show()
     })
     if(user && !user.is_anonymous)button(dialog,'Sign out',async()=>{await get(db.auth.signOut());await home()})
     if(!user || user.is_anonymous)add(dialog,'small','Guest access stays in this browser. Clearing site data removes access to your uploads and setlists.').style.cssText='display:block;color:var(--muted);margin:10px 4px'
     {
       button(dialog,'Display name',async()=>{
-        const name=prompt('Public creator name')
+        const name=(await sheet('Display name','Save',[['name','Public name',60,'',true]]))?.name
         if(name?.trim()){await identity();await get(table('profiles').upsert({id:user.id,name:name.trim()}));creator=user.id;list=single='';await show()}
       })
       button(dialog,'New setlist',async()=>{
-        const title=prompt('Setlist name')
-        if(!title)return
-        const visibility=prompt('Enter private or public','private')
-        if(!visibility)return
+        const values=await sheet('New setlist','Create setlist',[
+          ['title','Setlist name',100,'',true],
+          ['visibility','Visibility',[
+            ['private','Private','Only you can see this setlist.'],
+            ['public','Public','Anyone can browse this setlist.']
+          ],'private']
+        ])
+        if(!values)return
+        const {title,visibility}=values
         await identity()
         await get(table('lists').insert({title,visibility}))
         await home()
@@ -102,11 +216,11 @@ const recordUse = (() => {
     menu.add(new Option('Browse setlists',''))
     for(const l of lists)menu.add(new Option(l.title+' · '+l.visibility,l.id))
     menu.value=list
-    menu.onchange=()=>{list=menu.value;creator=single=filter='';view='Newest';show().catch(e=>alert(e.message))}
+    menu.onchange=()=>{list=menu.value;creator=single=filter='';view='Newest';show().catch(e=>notify(e.message))}
     if(active){
       add(dialog,'h3',active.title)
       if(active.owner===user?.id)button(dialog,'Delete setlist',async()=>{
-        if(!confirm('Delete this setlist? Published songs will remain.'))return
+        if(!await sheet('Delete setlist?','Delete',[],active.title+' will be removed. Published songs will remain.',true))return
         await get(table('lists').delete().eq('id',active.id));await home()
       })
     }
@@ -114,20 +228,19 @@ const recordUse = (() => {
       const publish=button(dialog,'＋ Publish song',async()=>{
         if(dirty)throw Error('Save changes in the editor first.')
         const s=score(songs[editIdx])
-        const artist=prompt('Artist for '+s.name)
-        if(artist===null)return
-        const description=prompt('Version or arrangement notes (optional)','')
-        if(description===null)return
-        const visibility=prompt('Enter public or unlisted (anyone with the link)','public')
-        if(!['public','unlisted'].includes(visibility))return
+        const fields=details()
+        if(!user || !(await get(table('profiles').select('id').eq('id',user.id))).length)
+          fields.push(['name','Public display name (optional)',60])
+        fields.push(['visibility','Visibility',[
+          ['public','Public','Anyone can find this song in the library.'],
+          ['unlisted','Unlisted','Anyone with the link can open this song.']
+        ],'public'])
+        const values=await sheet('Publish song','Publish',fields,s.name)
+        if(!values)return
+        const {artist,description,name,visibility}=values
         const listed=visibility==='public'
-        if(!confirm('Publish '+s.name+' as '+visibility+'?'))return
         await identity()
-        if(!(await get(table('profiles').select('id').eq('id',user.id))).length){
-          const name=prompt('Public display name (optional)','')
-          if(name===null)return
-          if(name.trim())await get(table('profiles').upsert({id:user.id,name:name.trim()}))
-        }
+        if(name)await get(table('profiles').upsert({id:user.id,name}))
         await get(table('tracks').insert({score:s,title:s.name,artist,description,listed}))
         creator=user.id;single=filter='';view='Newest';await show()
       })
@@ -189,7 +302,7 @@ const recordUse = (() => {
             songs.push({...s,communityId:t.id})
             if(!saveSongs()){songs.pop();throw Error('Browser storage full')}
             afterEdit()
-            alert('Saved to My Songs')
+            notify('Saved to My Songs')
           })
         }
         button(row,'Copy link',()=>navigator.clipboard.writeText(location.origin+location.pathname+'?track='+t.id))
@@ -197,16 +310,15 @@ const recordUse = (() => {
           button(row,'Update arrangement',async()=>{
             if(dirty)throw Error('Save your edits first.')
             const updated=score(songs[editIdx])
-            if(!confirm('Replace '+t.title+' with the saved song '+updated.name+'? This clears verification.'))return
-            const artist=prompt('Artist',t.artist)
-            if(artist===null)return
-            const description=prompt('Version or notes',t.description)
-            if(description===null)return
+            const values=await sheet('Update arrangement','Replace',details(t),
+              'Replace '+t.title+' with '+updated.name+'? This clears verification.')
+            if(!values)return
+            const {artist,description}=values
             await get(table('tracks').update({title:updated.name,score:updated,artist,description}).eq('id',t.id))
             await show()
           })
           button(row,'Unpublish',async()=>{
-            if(confirm('Remove this publication from all setlists?')){await get(table('tracks').delete().eq('id',t.id));await home()}
+            if(await sheet('Unpublish song?','Unpublish',[],t.title+' will be removed from the library and all setlists.',true)){await get(table('tracks').delete().eq('id',t.id));await home()}
           })
         }
         if(!t.listed)continue
@@ -216,19 +328,20 @@ const recordUse = (() => {
           await show()
         }
         button(row,me?.favorite?'♥ Saved':'♡ Favorite',()=>react({favorite:!me?.favorite}))
-        button(row,'Rate '+(me?.rating||''),()=>{
-          const rating=prompt('Stars from 1 to 5')
+        button(row,'Rate '+(me?.rating||''),async()=>{
+          const choices=[1,2,3,4,5].map(n=>[String(n),n+' ★'])
+          const rating=(await sheet('Rate song','Save rating',[['rating','Stars',choices,String(me?.rating||'')]],t.title))?.rating
           if(/^[1-5]$/.test(rating))return react({rating:+rating})
         })
         button(row,'Report',async()=>{
-          const reason=prompt('What needs correcting?')
-          if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));alert('Report submitted')}
+          const reason=(await sheet('Report song','Send report',[['reason','What needs correcting?',500,'',true]],t.title))?.reason
+          if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));notify('Report submitted')}
         })
         if(user){
           const pick=add(row,'select','')
           pick.add(new Option('Add to setlist',''))
           for(const l of lists.filter(l=>l.owner===user.id))pick.add(new Option(l.title,l.id))
-          pick.onchange=()=>{if(pick.value)get(table('entries').insert({list:pick.value,track:t.id})).then(show).catch(e=>alert(e.message))}
+          pick.onchange=()=>{if(pick.value)get(table('entries').insert({list:pick.value,track:t.id})).then(show).catch(e=>notify(e.message))}
           if(active?.owner===user.id&&ids.includes(t.id))button(row,'Remove from setlist',async()=>{
             await get(table('entries').delete().match({list,track:t.id}));await show()
           })
@@ -245,3 +358,4 @@ const recordUse = (() => {
     if(db&&user&&song.communityId)table('feedback').upsert({track:song.communityId,owner:user.id,used:new Date().toISOString()}).then(()=>{},()=>{})
   }
 })()
+
