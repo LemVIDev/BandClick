@@ -72,11 +72,10 @@ const recordUse = (() => {
         const name=prompt('Public creator name')
         if(name?.trim()){await get(table('profiles').upsert({id:user.id,name:name.trim()}));creator=user.id;list=single='';await show()}
       })
-      button(dialog,'Copy my team ID',()=>navigator.clipboard.writeText(user.id))
       button(dialog,'New setlist',async()=>{
         const title=prompt('Setlist name')
         if(!title)return
-        const visibility=prompt('Enter private, public or team','private')
+        const visibility=prompt('Enter private or public','private')
         if(!visibility)return
         await get(table('lists').insert({title,visibility}))
         await home()
@@ -86,32 +85,20 @@ const recordUse = (() => {
     const active=lists.find(x=>x.id===list)
     const menu=add(dialog,'select','')
     menu.setAttribute('aria-label','Setlist')
-    menu.add(new Option('Browse setlists and teams',''))
+    menu.add(new Option('Browse setlists',''))
     for(const l of lists)menu.add(new Option(l.title+' · '+l.visibility,l.id))
     menu.value=list
     menu.onchange=()=>{list=menu.value;creator=single=filter='';view='Newest';show().catch(e=>alert(e.message))}
     if(active){
       add(dialog,'h3',active.title)
-      if(active.owner===user?.id && active.visibility==='team'){
-        button(dialog,'Add team member',async()=>{
-          const member=prompt('Paste their team ID')
-          if(member){await get(table('members').insert({list,member}));await show()}
-        })
-        for(const m of await get(table('members').select('*').eq('list',list))){
-          button(dialog,'Remove '+m.member.slice(0,8),async()=>{
-            if(confirm('Remove '+m.member+'?')){await get(table('members').delete().match(m));await show()}
-          })
-        }
-      }
     }
-    if(user && (!list || (active?.owner===user.id && active.visibility==='team'))){
-      const target=list?'team':'public'
-      button(dialog,'Publish saved song to '+target,async()=>{
+    if(user && !list){
+      button(dialog,'Publish saved song to community',async()=>{
         if(dirty)throw Error('Save changes in the editor first.')
         const s=score(songs[editIdx])
         const artist=prompt('Artist for '+s.name)
-        if(artist===null||!confirm('Publish '+s.name+' to '+(active?.title||'everyone')+'?'))return
-        await get(table('tracks').insert({score:s,title:s.name,artist,team:list||null}))
+        if(artist===null||!confirm('Publish '+s.name+' to '+'everyone'+'?'))return
+        await get(table('tracks').insert({score:s,title:s.name,artist}))
         await show()
       })
     }
@@ -137,7 +124,7 @@ const recordUse = (() => {
       rows.replaceChildren()
       const matches=tracks.filter(t=>
         (!single||single===t.id)&&(!creator||creator===t.owner)&&
-        (list?ids.includes(t.id)||t.team===list:!t.team||single===t.id)&&
+        (!list||ids.includes(t.id))&&
         (view!=='Favorites'||mine.some(m=>m.track===t.id&&m.favorite))&&
         [t.title,t.artist,names.get(t.owner)].join(' ').toLowerCase().includes(filter.toLowerCase()))
       const key=view==='Trending'?'recent':'plays'
@@ -184,7 +171,7 @@ const recordUse = (() => {
         if(user){
           const pick=add(row,'select','')
           pick.add(new Option('Add to setlist',''))
-          for(const l of lists.filter(l=>l.owner===user.id&&!t.team))pick.add(new Option(l.title,l.id))
+          for(const l of lists.filter(l=>l.owner===user.id))pick.add(new Option(l.title,l.id))
           pick.onchange=()=>{if(pick.value)get(table('entries').insert({list:pick.value,track:t.id})).then(show).catch(e=>alert(e.message))}
           if(active?.owner===user.id&&ids.includes(t.id))button(row,'Remove from setlist',async()=>{
             await get(table('entries').delete().match({list,track:t.id}));await show()
