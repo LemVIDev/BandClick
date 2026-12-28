@@ -114,3 +114,24 @@ test('tempo-only responses leave the arrangement unknown without caching an empt
   assert.equal((await search()).data.primaryTempo,92);
   assert.equal(calls,2);
 });
+
+test('fits only entirely estimated steady-tempo practice plans to the recording', async () => {
+  async function search(overrides) {
+    const handler = createFinder({key:'test',fetcher:provider({
+      rehearsal:true, bpm:91, meter:'4/4', sections:[8,20,16,10,12,16,16,20].map((bars,i) => ({
+        name:'Part '+i, bars, uncertain:true
+      })), ...overrides
+    })});
+    return (await request(handler,'Captivated','IV of Spades')).data;
+  }
+  const fit = await search({});
+  assert.equal(fit.fitted,true);
+  assert.equal(fit.counts.reduce((n,c)=>n+c.bars,0),83);
+  assert.ok(fit.counts.every(c=>c.bars>0 && c.uncertain));
+  for (const input of [{variableTempo:true},{rehearsal:false},
+      {sections:[{name:'Intro',bars:8,uncertain:false},{name:'Verse',bars:100,uncertain:true}]}]) {
+    const original = await search(input);
+    assert.equal(original.fitted,undefined);
+    assert.equal(original.counts[0].bars,8);
+  }
+});

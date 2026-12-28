@@ -12748,6 +12748,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         ? 'Suggested practice arrangement. Exact section lengths are unavailable. Check each part against the recording.'
         : 'AI estimate. Check the recording, tempo and section lengths.', data.conversion];
       if (!data.counts.length) notes.push('No section lengths found. Check the artist and version or import a screenshot.');
+      if (data.fitted) notes[0] = 'Practice estimate. Counts were scaled to fit the recording length. Check where each part starts.';
       if (data.variableTempo) notes.push('Tempo varies. Playback uses a steady click.');
       if (data.tempos.length > 1) notes.push('Changing tempo does not rescale bars.');
       showAnswer(data, notes.filter(Boolean).join(' '));

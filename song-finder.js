@@ -6,7 +6,7 @@ Use the matched recording artist and duration. Choose a natural counting tempo, 
 When you know the arrangement, give the actual counts. For competing counts supply range [low,high] and null bars.
 When exact counts are unavailable but the song is identified, provide a proposed rehearsal arrangement in sections and set rehearsal=true.
 Use your knowledge of the particular song's form and phrase lengths. Estimate each part even if the article has no timing table.
-This is a practice suggestion, never a verified transcription. Mark uncertain counts. Do not return only BPM and meter for an identified steady-tempo song.
+This is a practice suggestion, never a verified transcription. Set uncertain=true on every suggested count and false on known counts. Do not return only BPM and meter for an identified steady-tempo song.
 Check your math: quarter-note BPM equals bpm times 1.5 for dotted-quarter or 0.5 for eighth.
 Total bars should be near seconds * quarter-note BPM * meter denominator / (240 * meter numerator).
 Do not change the tempo to force a match. Use a realistic final partial phrase for fades. Preserve known facts when timing conflicts.
@@ -61,6 +61,35 @@ function normalize(raw) {
   };
 }
 
+// For a proposed practice plan only, distribute the available bars by the
+// suggested proportions. Prefer even phrases and put an odd bar at the end.
+function fitPracticePlan(draft, seconds) {
+  const {counts, primaryMeter, primaryTempo} = draft;
+  if (!draft.rehearsal || draft.variableTempo || !seconds || !primaryTempo || !primaryMeter ||
+      !counts.length || counts.some(c => !c.bars || c.range || !c.uncertain)) return;
+  const [beats, den] = primaryMeter.split('/').map(Number);
+  const barSeconds = 240 * beats / (den * primaryTempo);
+  const total = counts.reduce((sum, c) => sum + c.bars, 0);
+  if (Math.abs(total * barSeconds - seconds) <= Math.max(5, seconds * .05)) return;
+  const target = Math.round(seconds / barSeconds);
+  if (target < counts.length * 2 || target < total / 2 || target > 2 * total) return;
+  const pairs = Math.floor(target / 2);
+  const shares = counts.map((c, i) => {
+    const ideal = pairs * c.bars / total;
+    return {i, ideal, n:Math.max(1, Math.floor(ideal))};
+  });
+  let left = pairs - shares.reduce((sum, s) => sum + s.n, 0);
+  if (left < 0) return;
+  shares.sort((a,b) => (b.ideal - b.n) - (a.ideal - a.n));
+  for (const share of shares) {
+    if (left > 0) { share.n++; left--; }
+  }
+  if (shares.some(s => 2 * s.n > 998)) return;
+  for (const share of shares) counts[share.i].bars = 2 * share.n;
+  counts[counts.length - 1].bars += target % 2;
+  draft.fitted = true;
+}
+
 async function metadata(fetcher, title, artist) {
   const query = new URLSearchParams({ term: title + ' ' + artist, entity: 'song', limit: '10' });
   const wiki = new URLSearchParams({action:'query', format:'json', formatversion:'2', generator:'search',
@@ -107,8 +136,10 @@ async function lookup(fetcher, key, title, artist) {
     if (!response.ok) return fallback(response.status === 429 ? 'quota' : 'unavailable');
     const data = await response.json();
     const parts = data.candidates[0].content.parts;
-    const draft = normalize(JSON.parse(parts.filter(p => !p.thought).map(p => p.text).join('')));
+    const raw = JSON.parse(parts.filter(p => !p.thought).map(p => p.text).join(''));
+    const draft = normalize(raw);
     if (!draft.counts.length && !draft.primaryTempo && !draft.primaryMeter && !draft.tempos.length) return fallback('unknown');
+    if (raw.sections.every(s => s.uncertain === true)) fitPracticePlan(draft, info.duration);
     return {...draft, ...info, artist:meta.artist || draft.artist};
   } catch {
     return fallback('unavailable');
