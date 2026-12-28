@@ -316,21 +316,23 @@ label.inline select { width: auto; min-width: 100px; margin: 0; }
 #finderForm #lookup, #scanImage { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-weight: 650; }
 #lookup svg, #scanImage svg { width: 19px; height: 19px; stroke-width: 2.2; }
 #scanImage { background: var(--accent-soft); color: var(--accent); font-size: 15px; }
-.import-row { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.import-row, .host-row { display: flex; align-items: center; gap: 4px; }
+.import-row { margin-top: 8px; }
+.host-row .big { flex: 1; }
 .import-row .wide { flex: 1; margin-top: 0; padding-inline: 6px; }
-.import-help { display: grid; place-items: center; width: 44px; padding: 0; background: transparent; color: var(--accent); }
-.import-help span { border: 1.5px solid currentColor; border-radius: 50%; width: 23px; height: 23px; font: 650 15px/20px var(--font); }
-#scanGuide { width: min(380px, 92vw); max-height: 88dvh; padding: 20px; border: 1px solid var(--line-strong); border-radius: 20px;
+.import-help, #hostHelp { display: grid; place-items: center; width: 44px; padding: 0; background: transparent; color: var(--accent); }
+.import-help span, #hostHelp span { border: 1.5px solid currentColor; border-radius: 50%; width: 23px; height: 23px; font: 650 15px/20px var(--font); }
+.help-guide { width: min(380px, 92vw); max-height: 88dvh; padding: 20px; border: 1px solid var(--line-strong); border-radius: 20px;
   background: var(--surface); color: var(--text); font-size: 15px; line-height: 1.45; overscroll-behavior: contain; }
-#scanGuide h2 { font-size: 19px; margin: 0; }
+.help-guide h2 { font-size: 19px; margin: 0; }
 #scanExample { margin-top: 8px; padding: 10px 12px; border-radius: 10px; color: var(--accent); background: var(--accent-soft); overflow-wrap: anywhere; user-select: text; }
-#scanGuide ol { padding-left: 22px; }
-#scanGuide li { margin-top: 12px; padding-left: 4px; }
-#scanGuide li::marker { color: var(--accent); font-weight: 700; }
+.help-guide ol { padding-left: 22px; }
+.help-guide li { margin-top: 12px; padding-left: 4px; }
+.help-guide li::marker { color: var(--accent); font-weight: 700; }
 #answer { width: min(475px, 94vw); max-width: none; max-height: min(90vh, 850px); max-height: min(92dvh, 850px); color: var(--text);
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 22px; padding: 0; overflow: hidden; }
 #answer[open] { display: flex; flex-direction: column; }
-#scanGuide::backdrop, #answer::backdrop { background: #000b; }
+.help-guide::backdrop, #answer::backdrop { background: #000b; }
 body:has(dialog[open]) { overflow: hidden; }
 .answer-head { padding: 5px 9px 5px 18px; border-bottom: 1px solid var(--line); }
 .answer-head h2 { font-size: 17px; letter-spacing: -.5px; margin: 0; }
@@ -766,7 +768,10 @@ body.onstage { overflow: hidden; }
   <section id="tab-band" class="tab">
     <h3>Host a session</h3>
     <div class="panel">
-      <button id="hostBtn" class="big go" type="button">Host session</button>
+      <div class="host-row">
+        <button id="hostBtn" class="big go" type="button">Host session</button>
+        <button id="hostHelp" type="button" aria-label="How to host a session" aria-haspopup="dialog" aria-controls="hostGuide"><span aria-hidden="true">?</span></button>
+      </div>
       <div id="hostBox" class="hide">
         <canvas id="qr"></canvas>
         <div class="code">Session code <b id="codeText">----</b></div>
@@ -814,7 +819,19 @@ body.onstage { overflow: hidden; }
   </section>
 </main>
 
-<dialog id="scanGuide" aria-labelledby="scanGuideTitle">
+<dialog class="help-guide" id="hostGuide" aria-labelledby="hostGuideTitle">
+  <h2 id="hostGuideTitle">How to host a session</h2>
+  <ol>
+    <li>On one phone, tap <strong>Host session</strong>. A QR code and a four-letter code will appear.</li>
+    <li>On each other phone, open <strong>Band</strong>. Tap <strong>Scan QR code</strong> or enter the four letters and tap <strong>Join</strong>.</li>
+    <li>Once everyone has joined, open <strong>Play</strong> on the host phone. Choose a song or the metronome and tap <strong>Start</strong>. Each phone plays the click in sync.</li>
+    <li>To end the session for everyone, tap <strong>Leave session</strong> on the host phone under <strong>Band</strong>.</li>
+  </ol>
+  <p class="note">Share the code only with your band. Members receive the song you play and cannot browse your saved library.</p>
+  <form method="dialog"><button type="submit" class="go wide">Got it</button></form>
+</dialog>
+
+<dialog class="help-guide" id="scanGuide" aria-labelledby="scanGuideTitle">
   <h2 id="scanGuideTitle">How to import a screenshot</h2>
   <ol>
     <li>Search Google for <strong>[song name] by [artist] bpm and bars per part</strong>.<div id="scanExample"></div></li>
@@ -13031,6 +13048,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const payload = `BC1|${homeServer}|${sessionCode}`;
     window.QRCode.toCanvas($('qr'), payload, { width: 260, margin: 2 }, () => {});
   }
+  $('hostHelp').onclick = () => {
+    $('hostGuide').showModal();
+    $('hostGuide').scrollTop = 0;
+  };
   $('hostBtn').addEventListener('click', async () => {
     sessionServer = homeServer;
     ensureAudio(); msg('Connecting…');
