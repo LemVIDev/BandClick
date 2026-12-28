@@ -295,3 +295,65 @@ test('all embedded browser scripts compile together', () => {
   assert.ok(scripts.some(s => s.includes('function readScreenshot')));
   new vm.Script(scripts.join('\n;\n'));
 });
+
+test('Oo keeps the table tempo, rounded double time, wrapped names and fade range', () => {
+  const data = T.scanFacts([
+    '"Oo" by Up Dharma Down runs at approximately 78 BPM in 4/4 time.',
+    'Trackers detect it as 155 BPM in double-time.',
+    'Song Section Bars (at 78 BPM)', 'Intro 8 bars', 'Verse 1 8 bars',
+    'Pre- 8 bars', 'Chorus 1', 'Verse 2 8 bars', 'Pre-Chorus 2 8 bars',
+    'Chorus 1 8 bars', 'Verse 3 8 bars', 'Bridge / 16 bars', 'Pre-', 'Chorus 3',
+    'Chorus 2 8 bars', 'Outro 4–8 bars'
+  ].join('\n'));
+  assert.equal(data.primaryTempo,78);
+  assert.equal(data.doubleTime,155);
+  assert.equal(data.counts[2].name,'Pre-Chorus 1');
+  assert.equal(data.counts[7].name,'Bridge / Pre-Chorus 3');
+  assert.equal(data.counts.length,10);
+  assert.deepEqual([...data.counts.at(-1).range],[4,8]);
+  assert.equal(T.scanFacts('78 BPM or 155 BPM in double-time').primaryTempo,78);
+  assert.equal(T.scanFacts('78 BPM or 155 BPM').primaryTempo,null);
+  assert.equal(T.scanFacts('Counted at 155 BPM. Section Bars at 78 BPM').primaryTempo,78);
+});
+
+test('Silver Lining preserves the reported counts and open outro despite recording length', () => {
+  const data = T.scanFacts(['91 BPM or 182 BPM double-time in 4/4 time','Section Bars',
+    'Intro 8 bars','Verse 1 20 bars','Chorus 1 16 bars','Verse 2 10 bars',
+    'Chorus 2 12 bars','Bridge / Refrain 16 bars','Verse 3 16 bars','(Breakdown)',
+    'Chorus 3 & 16–20','Outro bars'].join('\n'));
+  assert.equal(data.primaryTempo,91);
+  assert.deepEqual(Array.from(data.counts,c=>c.bars),[8,20,16,10,12,16,16,null]);
+  assert.equal(data.counts[6].name,'Verse 3 (Breakdown)');
+  assert.equal(data.counts[7].name,'Chorus 3 & Outro');
+  assert.deepEqual([...data.counts[7].range],[16,20]);
+});
+
+test('article mentions stay in order including repeats', () => {
+  const data = T.songFacts('The verse lasts 16 bars. An eight-bar chorus. The verse lasts 16 bars.');
+  assert.deepEqual(Array.from(data.counts,c=>c.name),['Verse','Chorus','Verse']);
+});
+
+test('Song finder keeps the two import methods and excludes the embedded search widget', () => {
+  assert.doesNotMatch(page,/Google BPM|Google parts|wikiLookup|bc\.googleEngine|cse\.google\.com|googleResults|displayEngine/);
+  assert.match(page,/id="lookup"/);
+  assert.equal((page.match(/class="import-help"/g)||[]).length,2);
+});
+
+test('Fragile keeps the first labeled column and never treats its bars as verse numbers', () => {
+  const draft = T.scanFacts('75 BPM or 149 BPM double-time\nSection Bars (at 75 BPM) Bars (at 149 BPM)\nIntro 4 8\nVerse 1 16 32\nOutro 10–11 21');
+  assert.equal(draft.primaryTempo,75);
+  assert.deepEqual(Array.from(draft.counts,c=>[c.name,c.bars]),[['Intro',4],['Verse 1',16],['Outro',null]]);
+  assert.deepEqual([...draft.counts[2].range],[10,11]);
+});
+
+test('preserves labeled sections and repeats in the other sample scans', () => {
+  const inputs = [
+    ['Captivated', '113 BPM in 4/4 time', 'Intro 8 bars\nChorus 2 (Double) 16 bars\nOutro / Solo 24 bars',[8,16,24]],
+    ['Cherry Wine','105 BPM in 4/4 time','Pre-Chorus 2 bars\nInstrumental / Solo 10 bars\nChorus 3 (Final) 12 bars',[2,10,12]],
+    ['Goddess','56 BPM in 6/8 time','Intro 2 bars\nVerse 1 16 bars\nChorus 1 8 bars\nVerse 2 16 bars',[2,16,8,16]]
+  ];
+  for (const [title,heading,rows,counts] of inputs) {
+    const draft = T.scanFacts([title,heading,'Section Bars',rows].join('\n'));
+    assert.deepEqual(Array.from(draft.counts,c=>c.bars),counts,title);
+  }
+});
