@@ -135,3 +135,23 @@ test('fits only entirely estimated steady-tempo practice plans to the recording'
     assert.equal(original.counts[0].bars,8);
   }
 });
+
+test('starts the Gemini request with the tutorial query and keeps metadata separate', async () => {
+  const queries = [];
+  const handler = createFinder({key:'test', fetcher:(url, options)=>{
+    if (url.includes('googleapis')) {
+      const [question, context] = JSON.parse(options.body).contents[0].parts;
+      queries.push(question.text);
+      assert.match(context.text, /"seconds":/);
+    }
+    return provider({bpm:91, sections:[]})(url, options);
+  }});
+  await request(handler,'Silver Lining','grentperez');
+  await request(handler,'Captivated');
+  await request(handler,'Unmatched');
+  assert.deepEqual(queries, [
+    'Silver Lining by grentperez bpm and bars per part',
+    'Captivated by IV of Spades bpm and bars per part',
+    'Unmatched bpm and bars per part'
+  ]);
+});
