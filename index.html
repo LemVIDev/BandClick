@@ -647,7 +647,7 @@ body.onstage { overflow: hidden; }
         <div class="grid2">
           <label>Beats per bar <input id="metroBeats" type="number" inputmode="numeric" min="1" max="32"></label>
           <label>Note value <select id="metroDen"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
-          <label class="span2">Count-in <select id="metroCountIn"><option value="0">None</option><option value="1">1 bar, with 3-2-1 countdown</option><option value="2">2 bars, with 3-2-1 countdown</option></select></label>
+          <label class="span2">Count-in <select id="metroCountIn"><option value="0">None</option><option value="1">1 bar, with 3-2-1 countdown</option><option value="2">2 bars · 1 … 2 … 1 2 3 GO</option></select></label>
           <label class="span2">Subdivision <select id="metroSub"><option value="1">Quarter notes</option><option value="2">Eighths</option><option value="3">Triplets</option><option value="4">Sixteenths</option></select></label>
         </div>
         <label class="check bare"><input type="checkbox" id="metroAccent"> Accent beat 1</label>
@@ -656,7 +656,7 @@ body.onstage { overflow: hidden; }
 
     <div id="songOpts" class="panel rows">
       <label class="inline">Count-in
-        <select id="countIn"><option value="0">None</option><option value="1" selected>1 bar</option><option value="2">2 bars</option></select>
+        <select id="countIn"><option value="0">None</option><option value="1">1 bar</option><option value="2" selected>2 bars · 1 … 2 … 1 2 3 GO</option></select>
       </label>
     </div>
     <div id="followNote" class="note hide">Following the host. Only the host can start, stop or jump.</div>
@@ -11060,6 +11060,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   // Lazy iterator over click events. t is seconds from the start of the count-in.
   // next() returns null when the song (or count-in + song) has finished. A loop never finishes.
+  // Space the preparatory beats across bar one. End bar two on GO.
+  function introCue(bar, beat, beats) {
+    if (bar === 1) return beat === 0 ? 1 : beat === Math.floor(beats / 2) ? 2 : 0;
+    if (beat === beats - 1) return 'GO';
+    const first = Math.max(0, beats - 4);
+    return beat >= first ? beat - first + 1 : 0;
+  }
+
   class ClickIterator {
     constructor(rawSong, opts) {
       opts = opts || {};
@@ -11070,6 +11078,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       this.countLeft = Math.max(0, parseInt(opts.countIn) || 0);
       this.plainGo = this.plain && this.countLeft > 0;   // plain metronome: say GO once, right after a count-in
       this.goDone = false;
+      this.twoBarStart = this.countLeft === 2;
       this.t = 0;
       this.bar = this.fromBar;
       this.sec = sectionIndexForBar(this.song, this.bar);
@@ -11099,7 +11108,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
             isCountIn: !!isCount,
             sectionStart: (this.plain ? this.plainGo && !this.goDone : true) && !isCount && b === 0 && s === 0 && this.firstBarOfSection,
             // 3, 2, 1 on the last beats of the bar before a new section (or before the song starts after a count-in)
-            cueNum: countdown && s === 0 && b >= sec.beats - Math.min(3, sec.beats) ? sec.beats - b : 0,
+            intro: isCount && this.twoBarStart && s === 0 ? introCue(count, b, sec.beats) : 0,
+            afterIntro: !isCount && this.twoBarStart && !this.goDone && b === 0 && s === 0,
+            cueNum: !(isCount && this.twoBarStart) && countdown && s === 0 && b >= sec.beats - Math.min(3, sec.beats) ? sec.beats - b : 0,
             mute: sec.mute,
             bpm: sec.bpm,
             beatSec: bs,
@@ -11249,7 +11260,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function countLead(section, countIn, seconds) {
-    const before = ((countIn - 1) * section.beats + Math.max(0, section.beats - 3)) * beatSec(section.bpm, section.den);
+    const before = countIn === 2 ? 0 : ((countIn - 1) * section.beats + Math.max(0, section.beats - 3)) * beatSec(section.bpm, section.den);
     return Math.max(0, Math.ceil((seconds + 0.18 - before) * 1000));
   }
 
@@ -11543,7 +11554,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   });
   if (schemaVer < SCHEMA) { if (storedSongs) store.set('bc.songs', songs); store.set('bc.version', SCHEMA); }
-  let settings = Object.assign({ flash: true, vib: false, click: true, voice: true, mode: 'songs', tuner: { mode: 'chromatic', a4: 440 }, metro: { bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 1 }, sound: 'click', latency: 0, server: '', selected: 0 }, store.get('bc.settings', {}));
+  let settings = Object.assign({ flash: true, vib: false, click: true, voice: true, mode: 'songs', tuner: { mode: 'chromatic', a4: 440 }, metro: { bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 2 }, sound: 'click', latency: 0, server: '', selected: 0 }, store.get('bc.settings', {}));
   // Hosted pages always use their own origin. Keep the legacy Android wrapper's saved host.
   const hosted = /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
   const homeServer = hosted ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host : settings.server;
@@ -11676,13 +11687,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // countdown when choosing the available gap for a subsequent part name.
   function planName(p, ev, when, now) {
     if (!settings.voice || ev.isSub || p.plain) return;
-    if (ev.cueNum === Math.min(3, ev.beats)) {
+    const introStart = ev.countBar === 1 && ev.beat === 0 && ev.intro;
+    if (introStart || ev.cueNum === Math.min(3, ev.beats)) {
       const key = partClip(nextPartOf(ev).name);
       const end = when - 0.065;
       const room = end - Math.max(now + 0.012, p.voiceFree);
       const duration = clips.get(key).duration;
       if (room >= duration / 1.65) voiceAt(key, end - Math.min(duration, room), room);
-      p.voiceFree = when + ev.cueNum * ev.beatSec;
+      p.voiceFree = when + (introStart ? 2 * ev.beats : ev.cueNum) * ev.beatSec;
     } else if (ev.sectionStart && !ev.cued && !ev.cdBar) {
       p.voiceFree = when + clips.get('go').duration + 0.04 + clips.get(partClip(p.song.sections[ev.sectionIdx].name)).duration;
     }
@@ -11693,8 +11705,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function voiceBeat(p, ev, at) {
     if (!settings.voice || ev.isSub) return;
-    if (ev.cueNum) countAt(ev.cueNum, at, ev.beatSec);
-    else if (ev.sectionStart && (p.plain || (!ev.cued && !ev.cdBar))) {
+    if (ev.intro === 'GO') voiceAt('go', at, ev.beatSec * 0.92);
+    else if (ev.intro) countAt(ev.intro, at, ev.beatSec);
+    else if (ev.cueNum) countAt(ev.cueNum, at, ev.beatSec);
+    else if (ev.sectionStart && !ev.afterIntro && (p.plain || (!ev.cued && !ev.cdBar))) {
       const end = voiceAt('go', at);
       if (!p.plain) {
         const key = partClip(p.song.sections[ev.sectionIdx].name);
@@ -11710,8 +11724,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     ensureAudio();
     silence(voices);
     const first = voiceAt('verse', ctx.currentTime + 0.1) + 0.1;
-    for (let i = 0; i < 3; i++) countAt(3 - i, first + i * 0.6, 0.6);
-    voiceAt('go', first + 1.8);
+    [1, 0, 2, 0, 1, 2, 3].forEach((n, i) => { if (n) countAt(n, first + i * 0.6, 0.6); });
+    voiceAt('go', first + 4.2);
   }
 
 
@@ -11882,10 +11896,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const box = $('stCount');
     const hadCue = !!box.textContent;
     let label = ev.isCountIn ? 'Count-in' : play.plain ? 'BPM' : 'Now playing';
-    if (ev.cueNum) {
+    if (ev.intro) {
+      box.textContent = ev.intro;
+    } else if (ev.cueNum) {
       label = play.plain ? 'Count-in' : nextPartOf(ev).name + ' in';
       box.textContent = ev.cueNum;
-    } else if (ev.sectionStart) {
+    } else if (ev.sectionStart && !ev.afterIntro) {
       label = play.plain ? sec.bpm + ' BPM' : sec.name;
       box.textContent = 'GO';
     } else {
