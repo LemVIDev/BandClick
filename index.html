@@ -353,6 +353,9 @@ body:has(#answer[open]) { overflow: hidden; }
 .bar-options button { background: var(--surface-2); border: 1px solid var(--line-strong); min-width: 44px; padding: 0 10px; }
 #choices button[aria-pressed=true], .bar-options button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 #addAnswerRow { padding-inline: 0; color: var(--accent); font-size: 14px; }
+#answerDuration:empty { display: none; }
+#answerDuration.mismatch { color: var(--warn); }
+#songSources a { display: block; padding: 7px 0; color: var(--accent); overflow-wrap: anywhere; }
 #answerSource { display: block; color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #otherWays .finder-row { margin-top: 8px; }
 #answerFoot { padding: 12px 16px; border-top: 1px solid var(--line); }
@@ -692,7 +695,8 @@ body.onstage { overflow: hidden; }
           Import screenshot
         </button>
         <input hidden type="file" accept="image/*" id="scanFile" aria-label="Song timing screenshot">
-        <p class="note" id="lookupNote">Search Wikipedia or scan a table or list on this device. Check timing before saving.</p>
+        <p class="note" id="lookupNote">Find song sends the title and artist to Apple Music, Wikipedia and, when enabled, Gemini. Check estimated timing before saving. Screenshots stay on this device.</p>
+        <button id="wikiLookup" type="button" class="wide">Search Wikipedia</button>
         <div id="googleLookup">
           <div class="finder-row">
             <button type="button" id="findTempo">Google BPM</button>
@@ -782,12 +786,6 @@ body.onstage { overflow: hidden; }
 
   <!-- BAND -->
   <section id="tab-band" class="tab">
-    <h3>Connection</h3>
-    <div class="panel">
-      <label>Server address <input id="serverUrl" placeholder="wss://your-app.onrender.com" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-      <p class="note flush">Everyone connects to the same BandClick server. Members get the address from the host's QR code.</p>
-    </div>
-
     <h3>Host a session</h3>
     <div class="panel">
       <button id="hostBtn" class="big go" type="button">Host session</button>
@@ -857,11 +855,13 @@ body.onstage { overflow: hidden; }
         <label>Meter<input type="text" id="answerMeter" maxlength="5" required placeholder="Unknown" autocomplete="off" aria-label="Time signature"></label>
         <div>Total bars<strong id="answerTotal">Unknown</strong></div>
       </div>
+      <p id="answerDuration" class="note" aria-live="polite"></p>
       <div id="choices"></div>
       <div class="answer-row heading"><span>Section</span><span>Bars</span></div>
       <div id="answerRows"></div>
       <p class="note" id="unknownParts">Section lengths unknown</p>
       <button type="button" class="ghost" id="addAnswerRow">+ Add section</button>
+      <div id="songSources"></div>
       <a id="answerSource" class="hide" target="_blank" rel="noopener noreferrer">View Wikipedia article ↗</a>
     </div>
     <div id="otherWays" class="hide">
@@ -11518,8 +11518,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
   if (schemaVer < SCHEMA) { if (storedSongs) store.set('bc.songs', songs); store.set('bc.version', SCHEMA); }
   let settings = Object.assign({ flash: true, vib: false, click: true, voice: true, mode: 'songs', tuner: { mode: 'chromatic', a4: 440 }, metro: { bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 1 }, sound: 'click', latency: 0, server: '', selected: 0 }, store.get('bc.settings', {}));
-  // Opened from the BandClick server (has a port, or is a real hostname)? Then that server is the default.
-  // Inside the Android app the page is http://localhost with no port, so the address is typed once instead.
+  // Hosted pages always use their own origin. Keep the legacy Android wrapper's saved host.
+  const hosted = /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+  const homeServer = hosted ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host : settings.server;
+  let sessionServer = homeServer;
   settings.tuner = Object.assign({ mode: 'chromatic', a4: 440 }, settings.tuner || {});
   settings.metro = Object.assign({ bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 1 }, settings.metro || {});
   if (!settings.server && /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
@@ -12328,7 +12330,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   searchArtist.addEventListener('input', resetLookup);
   answer.addEventListener('close', () => { if (!answer.open) cancelLookup(); });
   $('dismissAnswer').onclick = () => answer.close();
+  let recordingSeconds;
   function beginAnswer(source, message) {
+    recordingSeconds = null;
+    $('songSources').replaceChildren();
     cancelLookup();
     $('answerHeading').textContent = source;
     $('answerStatus').textContent = message;
@@ -12342,6 +12347,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function isCurrent(id) { return answer.open && id === revision; }
 
+  function durationText(seconds) {
+    const whole = Math.round(seconds);
+    return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+  }
   function updateTotal() {
     const values = Array.from(rows.querySelectorAll('input[type=number]'));
     let min = 0, max = 0, known = values.length > 0;
@@ -12358,6 +12367,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const total = $('answerTotal');
     total.classList.toggle('missing', !known);
     total.classList.toggle('interval', known && min !== max);
+    const meter = answerMeter.value.trim().match(/^(\d{1,2})\s*\/\s*(1|2|4|8|16)$/);
+    const estimate = $('answerDuration');
+    const details = [];
+    let mismatch = false;
+    if (known && meter && +meter[1] && +meter[1] <= 32 && answerBpm.validity.valid && answerBpm.value) {
+      const seconds = 240 * +meter[1] / (+meter[2] * +answerBpm.value);
+      details.push('Estimated ' + durationText(min * seconds) + (min === max ? '' : '–' + durationText(max * seconds)));
+      const margin = Math.max(5, recordingSeconds * .05);
+      mismatch = !!recordingSeconds && (min * seconds > recordingSeconds + margin || max * seconds < recordingSeconds - margin);
+    }
+    if (recordingSeconds) details.push('Recording ' + durationText(recordingSeconds));
+    if (mismatch) details.push('Lengths differ. Check tempo and repeats.');
+    estimate.classList.toggle('mismatch', mismatch);
+    estimate.textContent = details.join(' · ');
     total.textContent = !known ? 'Unknown' : min === max ? min : min + '–' + max;
   }
   function addRow(name, count, info = {}) {
@@ -12369,6 +12392,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       type: 'button', class: 'ghost iconbtn', 'aria-label': 'Remove section', html: ICON.close,
       on: { click: () => { row.remove(); updateTotal(); } }
     })]);
+    if (info.uncertain && !info.range) {
+      row.append(el('div', {class:'bar-review', text:count ? 'Estimated. Check this count.' : 'Enter the missing bar count.'}));
+    }
     if (info.measures || info.conflict || info.range) {
       const help = el('div', { class: 'bar-review' });
       const reported = info.range?.join('–');
@@ -12679,7 +12705,49 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
   }
 
-  $('lookup').addEventListener('click', () => lookup(true));
+  async function findSong() {
+    if (!searchTitle.reportValidity()) return;
+    resetLookup();
+    const id = beginAnswer('Song finder', 'Looking up the recording and its sections…');
+    const controller = new AbortController();
+    activeRequest = controller;
+    const timer = setTimeout(() => controller.abort(), 35000);
+    try {
+      const response = await fetch('/api/song-finder', {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,
+        body:JSON.stringify({title:searchTitle.value.trim(), artist:searchArtist.value.trim()})
+      });
+      const data = await response.json();
+      if (!isCurrent(id)) return;
+      if (!response.ok && response.status !== 429) throw Error('Search unavailable');
+      recordingSeconds = data.duration;
+      for (const source of data.sources || []) {
+        $('songSources').append(el('a', {href:source.url, text:source.label + ' ↗', target:'_blank', rel:'noopener noreferrer'}));
+      }
+      if (data.reason) {
+        const facts = T.songFacts(data.article || '');
+        const message = {
+          disabled:'AI search is not set up yet.',
+          quota:'Search limit reached. Try again later.',
+          unknown:'No reliable arrangement found. Check the artist or version.',
+          unavailable:'AI search is temporarily unavailable.'
+        }[data.reason];
+        showAnswer({...facts, artist:data.artist}, message + (data.article
+          ? ' Check these Wikipedia details for missing sections and repeats.'
+          : ' Try a screenshot or enter the timing below.'));
+        return;
+      }
+      const notes = ['AI estimate. Check the recording, tempo and section lengths.', data.conversion];
+      if (!data.counts.length) notes.push('No section lengths found. Add parts or import a screenshot.');
+      if (data.variableTempo) notes.push('Tempo varies. Playback uses a steady click.');
+      if (data.tempos.length > 1) notes.push('Changing tempo does not rescale bars.');
+      showAnswer(data, notes.filter(Boolean).join(' '));
+    } catch {
+      if (isCurrent(id)) showAnswer({}, 'Search unavailable. Try Wikipedia, import a screenshot or enter timing manually.');
+    } finally { clearTimeout(timer); }
+  }
+  $('lookup').addEventListener('click', findSong);
+  $('wikiLookup').addEventListener('click', () => lookup(true));
   article.addEventListener('change', () => lookup(false));
   for (const field of [searchTitle, searchArtist]) {
     field.addEventListener('keydown', e => {
@@ -13020,11 +13088,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function connect() {
     return new Promise((resolve, reject) => {
-      const url = (settings.server || '').trim();
-      if (!/^wss?:\/\//.test(url)) { msg('Enter the server address first, like ws://192.168.1.5:8080'); return reject(); }
+      const url = sessionServer;
+      if (!url) { msg('Open BandClick online or scan a host QR code to join.'); return reject(); }
       disconnectSocket();
       let ws;
-      try { ws = new WebSocket(url); } catch (e) { msg('Bad server address'); return reject(); }
+      try { ws = new WebSocket(url); } catch (e) { msg('Could not connect. Try again.'); return reject(); }
       net.ws = ws; net.samples = [];
       // Collect a few independent samples before creating/joining. This also
       // prevents a late joiner from seeking with a zero or stale clock offset.
@@ -13040,7 +13108,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       ws.onerror = () => {
         if (ws !== net.ws || failed) return;
         failed = true;
-        msg("Can't reach the server. Check the address and that you are on the same Wi-Fi.");
+        msg("Can't connect to BandClick. Check your internet connection and try again.");
       };
       ws.onmessage = (e) => {
         if (ws !== net.ws || ws.readyState !== WebSocket.OPEN) return;
@@ -13113,22 +13181,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
 
-  $('serverUrl').value = settings.server || '';
-  $('serverUrl').addEventListener('input', (e) => { settings.server = e.target.value.trim(); saveSettings(); });
-
   function showHostQR() {
     $('codeText').textContent = sessionCode;
-    const payload = `BC1|${settings.server.trim()}|${sessionCode}`;
+    const payload = `BC1|${homeServer}|${sessionCode}`;
     window.QRCode.toCanvas($('qr'), payload, { width: 260, margin: 2 }, () => {});
   }
   $('hostBtn').addEventListener('click', async () => {
+    sessionServer = homeServer;
     ensureAudio(); msg('Connecting…');
     try { await connect(); } catch (e) { return; }
     role = 'host'; net.wantCode = null; remoteSong = null;
     send({ t: 'create' });
     renderSongSelect(); renderSections(); setPlayingUI(!!play); setStatus();
   });
-  function joinWith(code) {
+  function joinWith(code, server = homeServer) {
+    sessionServer = server;
     ensureAudio();
     code = (code || '').toUpperCase().trim();
     if (code.length !== 4) return msg('Enter the 4-letter code');
@@ -13167,8 +13234,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         const server = body.slice(0, cut).trim(), code = body.slice(cut + 1).trim();
         if (cut < 1 || !/^wss?:\/\//.test(server) || code.length !== 4) return;   // not a valid BandClick code: keep scanning
         stopScan(); $('scanBox').classList.add('hide');
-        settings.server = server; $('serverUrl').value = server; saveSettings();
-        $('codeInput').value = code; joinWith(code);
+        $('codeInput').value = code; joinWith(code, server);
       }
     }, 150);
   }

@@ -1,5 +1,6 @@
 // BandClick server: serves index.html and relays sessions over WebSocket.
 const http = require('http');
+const findSong = require('./song-finder').createFinder();
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
@@ -20,6 +21,7 @@ for (const variant of ['', '-simd', '-relaxedsimd']) {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.url === '/api/song-finder') return findSong(req, res);
   if (req.url === '/health') { res.writeHead(200); return res.end('ok'); }
   if (req.url.startsWith('/ocr/')) {
     const name = req.url.split('?')[0].slice(5);

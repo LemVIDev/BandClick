@@ -10,6 +10,10 @@ Start playback on **Play** to open Stage. The numbered tiles show the beat. The 
 - The host can tap a segment of the progress bar or use the previous and next buttons to jump between parts. Toggling the loop restarts the current part.
 - In metronome mode, the host can change tempo with the minus and plus buttons. Members follow the host and can minimize their own display.
 
+## Connecting the band
+
+The web app uses the current site automatically for hosting and typed session codes. Scanning a host QR code uses its connection for that session only. Old saved addresses do not override the web app.
+
 ## Checking speaker sync
 
 1. Load the same build on every phone, open **Band**, and host or join a session. The server shares the start time and song. Each phone plays the clicks locally.
@@ -33,9 +37,12 @@ Voice clips are already embedded in the web page. To regenerate them during deve
 
 ## Song finder
 
-Open **Songs → Song finder**. No signup or API key is required.
+Open **Songs → Song finder**. No user signup or personal API key is required.
 
-- **Find song** searches English Wikipedia for a matching title and artist. Check the selected article. If it mentions only a few sections, add any missing parts and repeats in the correct order.
+- **Find song** sends the title and optional artist to the BandClick server. It checks the Apple catalog for the recording length and searches English Wikipedia. When enabled, Gemini receives the search fields, matched duration and public article excerpt to estimate an editable arrangement. Links identify matching records and articles. They do not verify individual bar counts.
+- Check the recording version, repeats and timing. Duration assumes a steady quarter-note BPM. The preview warns when the lengths differ by more than 5% or five seconds, whichever is greater. Missing counts need your input. Saving adds a copy to this browser.
+
+- **Search Wikipedia** searches English Wikipedia for a matching title and artist. Check the selected article. If it mentions only a few sections, add any missing parts and repeats in the correct order.
 - **Import screenshot** reads tables and lists such as `Intro (8 bars)` and `Intro: 4 bars` in light or dark screenshots. Include the title, artist, BPM, meter and full section list. The title and artist you entered take precedence. The first scan downloads the English Tesseract.js reader and language data from the BandClick server. The image stays on your device. BandClick discards the image and raw text after reading them.
 - **Google BPM** and **Google parts** open the existing Google results in BandClick. These results are limited to the configured sites. Google's AI Overview is not available through the search widget.
 
@@ -64,3 +71,11 @@ Enter the tempo and meter and choose the input format.
 - **Timestamps** accepts lines such as `0:02 Intro`, `0:10 Verse 1` and `0:26 End`. The first timestamp is the first downbeat. The final End marker is required. The calculation assumes a steady quarter-note BPM, uses the chosen meter and rounds to whole bars. Check for pickups, partial bars and tempo changes.
 
 Review the preview and press **Save as new song**. This adds an editable copy to the current browser's local library. You can also open the finder directly by appending `#song-finder` to the app URL.
+
+### Enabling AI drafts on Render
+
+Use a dedicated [AI Studio project](https://aistudio.google.com/apikey) with billing **disabled**. Set `GEMINI_API_KEY` as a secret environment variable on the web service and redeploy. Never put it in the web page or commit it. Check [model availability and quotas](https://aistudio.google.com/rate-limit) first. The app cannot check billing status. Google may use free-tier inputs and responses to improve its products.
+
+`POST /api/song-finder` accepts JSON with `title` and optional `artist` (160 characters each). It uses Gemini 3.5 Flash-Lite structured text generation without the Google Search grounding tool. No automatic paid fallback is configured. Without a key or if generation fails, the review still opens with available metadata and Wikipedia details.
+
+Identical searches share one running request. Up to 100 successful drafts are cached in server memory for one hour across users. The service allows five uncached requests per minute and 100 per Pacific day per process. Restarting resets the counters and cache. Google applies its own project limits. Session playback never calls Gemini.
