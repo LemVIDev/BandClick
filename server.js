@@ -6,6 +6,7 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8080;
+const integrate = require('./community/inject');
 const PAGE = path.join(__dirname, 'index.html');
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -42,7 +43,7 @@ const server = http.createServer((req, res) => {
   fs.readFile(PAGE, (err, data) => {
     if (err) { res.writeHead(500); return res.end('index.html missing'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(data);
+    res.end(integrate(data));
   });
 });
 
