@@ -20,7 +20,12 @@ const recordUse = (() => {
     return b
   }
   const open=button($('newSong').parentNode,'Community library',show)
-  open.style.flex='1 0 100%'
+  const upload=button(open.parentElement,'Publish song',publishSaved)
+  upload.className='go'
+  for(const control of [open,upload]){
+    control.style.margin='0'
+    control.style.flex='1 0 44%'
+  }
   open.parentElement.style.flexWrap='wrap'
   dialog.id='communityLibrary'
   const style=add(document.head,'style',`
@@ -68,6 +73,26 @@ const recordUse = (() => {
       panel.setAttribute('aria-labelledby',heading.id)
       if(message)add(form,'p',message)
       for(const [name,label,config,value='',required=false] of fields){
+        if(config==='saved'){
+          const field=add(form,'div','')
+          add(field,'label',label)
+          const pick=add(field,'select','')
+          pick.name=name
+          pick.setAttribute('aria-label',label)
+          songs.forEach((song,i)=>pick.add(new Option(song.name||'Untitled',String(i))))
+          pick.value=String(value)
+          const summary=add(field,'small','')
+          const preview=()=>{
+            const selected=songs[Number(pick.value)]
+            const artist=form.elements.namedItem('artist')
+            const sections=selected.sections||[]
+            summary.textContent=selected.bpm+' BPM · '+selected.beats+'/'+(selected.den||4)+' · '+sections.reduce((sum,x)=>sum+(Number(x.bars)||0),0)+' bars'
+            artist.value=selected.name?.split(/\s+[—–-]\s+/).slice(1).join(' — ')||''
+          }
+          pick.onchange=preview
+          queueMicrotask(preview)
+          continue
+        }
         if(Array.isArray(config)){
           const group=add(form,'fieldset','')
           add(group,'legend',label)
@@ -152,11 +177,7 @@ const recordUse = (() => {
     sanitizeSong(clean)
     return clean
   }
-  async function show(){
-    if(!dialog.open)dialog.showModal()
-    dialog.replaceChildren()
-    button(dialog,'Close',()=>dialog.close())
-    add(dialog,'h2','Community library')
+  async function connect(){
     if(!db){
       if(!window.supabase)await new Promise((resolve,reject)=>{
         const script=document.createElement('script')
@@ -170,15 +191,47 @@ const recordUse = (() => {
       db=window.supabase.createClient(BC_CONFIG.url,BC_CONFIG.key)
     }
     user=(await get(db.auth.getSession())).session?.user
-    // Only create a guest when a visitor first needs ownership.
-    async function identity(){
-      const session=(await get(db.auth.getSession())).session
-      if(session) return user=session.user
-      const {data,error}=await db.auth.signInAnonymously()
-      if(error?.code==='anonymous_provider_disabled')throw Error('Guest contributions are temporarily unavailable. You can still browse and save songs.')
-      if(error)throw error
-      return user=data.user
-    }
+  }
+  // Only create a guest when a visitor first needs ownership.
+  async function identity(){
+    const session=(await get(db.auth.getSession())).session
+    if(session) return user=session.user
+    const {data,error}=await db.auth.signInAnonymously()
+    if(error?.code==='anonymous_provider_disabled')throw Error('Guest contributions are temporarily unavailable. You can still browse and save songs.')
+    if(error)throw error
+    return user=data.user
+  }
+  async function publishSaved(){
+    if(!songs.length)throw Error('Save a song first.')
+    if(dirty)throw Error('Save your edits before publishing.')
+    await connect()
+    const fields=[['saved','Saved song','saved',editIdx],...details()]
+    if(!user || !(await get(table('profiles').select('id').eq('id',user.id))).length)
+      fields.push(['name','Public display name (optional)',60])
+    fields.push(['visibility','Visibility',[
+      ['public','Public','Anyone can find and save this arrangement.'],
+      ['unlisted','Unlisted','Anyone with the link can open this song.']
+    ],'public'])
+    const values=await sheet('Publish song','Publish',fields)
+    if(!values)return
+    const {artist,description,name,visibility,saved}=values
+    const s=score(songs[Number(saved)])
+    const listed=visibility==='public'
+    await identity()
+    if(name)await get(table('profiles').upsert({id:user.id,name}))
+    await get(table('tracks').insert({score:s,title:s.name,artist,description,listed}))
+    creator=user.id
+    single=filter=list=''
+    view='Newest'
+    await sheet(listed?'Published to Community':'Unlisted song published',null,[],s.name+' is in My uploads. Your local copy is unchanged.')
+    await show()
+  }
+  async function show(){
+    if(!dialog.open)dialog.showModal()
+    dialog.replaceChildren()
+    button(dialog,'Close',()=>dialog.close())
+    add(dialog,'h2','Community library')
+    await connect()
     const home=()=>{single=creator=list=filter='';view='Newest';return show()}
     button(dialog,'All songs',home)
     button(dialog,'Trending',()=>{single=creator=list=filter='';view='Trending';return show()})
@@ -225,25 +278,7 @@ const recordUse = (() => {
       })
     }
     if(!list){
-      const publish=button(dialog,'＋ Publish song',async()=>{
-        if(dirty)throw Error('Save changes in the editor first.')
-        const s=score(songs[editIdx])
-        const fields=details()
-        if(!user || !(await get(table('profiles').select('id').eq('id',user.id))).length)
-          fields.push(['name','Public display name (optional)',60])
-        fields.push(['visibility','Visibility',[
-          ['public','Public','Anyone can find this song in the library.'],
-          ['unlisted','Unlisted','Anyone with the link can open this song.']
-        ],'public'])
-        const values=await sheet('Publish song','Publish',fields,s.name)
-        if(!values)return
-        const {artist,description,name,visibility}=values
-        const listed=visibility==='public'
-        await identity()
-        if(name)await get(table('profiles').upsert({id:user.id,name}))
-        await get(table('tracks').insert({score:s,title:s.name,artist,description,listed}))
-        creator=user.id;single=filter='';view='Newest';await show()
-      })
+      const publish=button(dialog,'＋ Publish song',publishSaved)
       publish.className='go'
     }
     const search=add(dialog,'input','')
