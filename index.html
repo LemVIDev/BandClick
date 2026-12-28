@@ -12783,7 +12783,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('song-finder').open = false;
     if (location.hash === '#song-finder' && location.protocol.startsWith('http')) history.replaceState(null, '', location.pathname + location.search);
     $('saveStatus').textContent = 'New song saved';
-    $('editor').querySelector('select').focus({ preventScroll: true });
+    queueMicrotask(() => $('editor').querySelector('.bc-choice, select:not([data-enhanced])')?.focus({ preventScroll: true }));
     window.scrollTo(0, 0);
     return true;
   }
@@ -13159,5 +13159,159 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 })();
 
 </script>
+<style>
+select[data-enhanced]{display:none!important}
+button.bc-choice{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;width:100%;min-width:0;min-height:46px;border:1px solid var(--line);background:var(--surface-2);text-align:left;font:500 16px var(--font);color:var(--text)}
+.bc-choice span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bc-choice:not(:disabled)::after{content:"";flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
+label>.bc-choice{margin-top:6px}
+label.inline .bc-choice{width:auto;min-width:100px;margin:0}
+#editor>.bc-choice{margin-top:12px}
+#songSelect+.bc-choice{font:700 21px/1.17 var(--font);letter-spacing:-.8px;background:none;border:0;padding:0;min-height:32px;opacity:1}
+#finderMode+.bc-choice{width:auto;color:var(--accent);background:none;border:0;padding:0;font-size:14px}
+#communityLibrary{background:var(--bg)!important;border-color:var(--line-strong)!important;color:var(--text)!important}
+#communityLibrary .bc-choice{margin:6px 0}
+#communityLibrary input{font:500 16px var(--font);border:1px solid var(--line-strong);border-radius:12px;background:var(--surface-2);color:var(--text);padding:10px 12px}
+#bcPicker{width:min(100%,460px);max-width:100%;max-height:82dvh;margin:auto;padding:18px 14px;border:1px solid var(--line-strong);border-radius:24px;background:var(--surface);color:var(--text);box-shadow:0 16px 70px #0009}
+#bcPicker[open]{display:flex;flex-direction:column;gap:12px}
+#bcPicker::backdrop{background:#050605b8;backdrop-filter:blur(4px)}
+#bcPicker .bc-heading{display:flex;align-items:center;gap:12px;padding:0 4px}
+#bcPicker h2{font:700 21px/1.2 var(--font);letter-spacing:-.6px;margin:0;flex:1}
+#bcPicker svg{width:26px;height:26px;stroke:var(--accent);stroke-width:2.8;stroke-linecap:round}
+#bcPicker .bc-close{border-radius:50%;width:42px;height:42px;min-height:42px;padding:0;font-size:24px;line-height:1;color:var(--muted)}
+#bcPicker input{width:100%;padding:12px 14px;border:1px solid var(--line-strong);background:var(--bg);border-radius:12px;color:var(--text);font:16px var(--font)}
+#bcOptions{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:4px;padding:3px}
+#bcOptions button{display:flex;align-items:center;gap:14px;background:transparent;text-align:left;min-height:54px;padding:12px 14px;font:500 16px/1.35 var(--font);overflow-wrap:anywhere}
+#bcOptions button:hover{background:var(--hover)}
+#bcOptions button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+#bcOptions button[aria-pressed=true]::after{content:"";margin-left:auto;flex:none;width:7px;height:14px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-2px)}
+#bcOptions p{color:var(--muted);padding:0 10px;line-height:1.5}
+@media(max-width:560px){
+ #bcPicker{margin:auto auto 0;border-radius:24px 24px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+ #bcPicker::before{content:"";width:38px;min-height:4px;border-radius:3px;background:var(--line-strong);align-self:center}
+}
+@media(prefers-reduced-motion:no-preference){
+ #bcPicker[open]{animation:bc-rise .18s ease-out}
+ @keyframes bc-rise{from{transform:translateY(18px);opacity:0}}
+}
+</style>
+<dialog id="bcPicker" aria-labelledby="bcTitle">
+  <div class="bc-heading">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 10v6M8 6v14M13 2v22M18 7v12M23 10v6"/></svg>
+    <h2 id="bcTitle"></h2>
+    <button type="button" class="bc-close" aria-label="Close choices">×</button>
+  </div>
+  <input type="search" placeholder="Search…" aria-label="Search choices" hidden>
+  <div id="bcOptions"></div>
+</dialog>
+<script>
+(() => {
+  if (!window.HTMLDialogElement) return;
+  const dialog = document.getElementById('bcPicker');
+  const rows = document.getElementById('bcOptions');
+  const search = dialog.querySelector('input');
+  const heading = document.getElementById('bcTitle');
+  const titles = {songSelect:'Choose a song',countIn:'Count-in',metroCountIn:'Count-in',
+    metroDen:'Note value',metroSub:'Subdivision',finderMode:'Part format',finderDen:'Note value',
+    tMode:'Tuning',soundSel:'Click sound'};
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.addEventListener('click', e => {
+    const r = dialog.getBoundingClientRect();
+    if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
+  });
+  dialog.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (!['ArrowDown','ArrowUp','Home','End'].includes(e.key)) return;
+    if (e.target === search && e.key !== 'ArrowDown') return;
+    const choices = [...rows.querySelectorAll('button:enabled')];
+    if (!choices.length) return;
+    e.preventDefault();
+    const i = choices.indexOf(e.target);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? choices.length-1 :
+      (i + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length;
+    choices[next].focus();
+  });
+  function enhance(select) {
+    if (select.multiple || select.size > 1 || select.hasAttribute('data-enhanced')) return;
+    const label = select.getAttribute('aria-label');
+    const title = titles[select.id] || label || (select.closest('#communityLibrary') ? 'Add to setlist' :
+      select.options[0]?.text === '1' ? 'Note value' : 'Subdivision');
+    const isList = title === 'Setlist' || title === 'Add to setlist';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'bc-choice';
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.setAttribute('aria-controls','bcPicker');
+    const caption = document.createElement('span');
+    trigger.append(caption);
+    function sync() {
+      const text = select.selectedOptions[0]?.label || title;
+      if (caption.textContent !== text) caption.textContent = text;
+      trigger.disabled = select.disabled;
+      trigger.setAttribute('aria-label',title + ': ' + text);
+      trigger.classList.toggle('hide',select.classList.contains('hide'));
+    }
+    trigger.onclick = () => {
+      heading.textContent = title === 'Setlist' ? 'Browse setlists' : title;
+      search.hidden = select.options.length < 6;
+      search.value = '';
+      function populate(){
+        rows.replaceChildren();
+        const filter = search.value.toLocaleLowerCase().trim();
+        for (const option of select.options) {
+          if (option.hidden || (isList && !option.value && (title !== 'Setlist' || select.options.length === 1))) continue;
+          const name = isList && !option.value ? 'All songs' : option.label;
+          if (!name.toLocaleLowerCase().includes(filter)) continue;
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.textContent = name;
+          item.disabled = option.disabled;
+          item.setAttribute('aria-pressed', String(option.selected));
+          item.onclick = () => {
+            dialog.close();
+            if (!select.isConnected || select.disabled || option.selected || !select.contains(option)) return;
+            select.selectedIndex = option.index;
+            select.dispatchEvent(new Event('input',{bubbles:true}));
+            select.dispatchEvent(new Event('change',{bubbles:true}));
+            sync();
+          };
+          rows.append(item);
+        }
+        if (!rows.children.length) {
+          const empty = document.createElement('p');
+          empty.textContent = filter ? 'No matches. Try another search.' : isList ? 'No setlists available yet.' : 'No choices available.';
+          rows.append(empty);
+        }
+        rows.scrollTop = 0;
+      }
+      search.oninput = populate;
+      populate();
+      dialog.showModal();
+      const active = rows.querySelector('[aria-pressed=true]') || rows.querySelector('button:enabled');
+      active?.focus({preventScroll:true});
+      active?.scrollIntoView({block:'nearest'});
+    };
+    select.dataset.enhanced = '';
+    select.after(trigger);
+    select.addEventListener('change',sync);
+    // The player also changes selections programmatically, without a change event.
+    for (const key of ['value','selectedIndex']) {
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,key);
+      Object.defineProperty(select,key,{...descriptor,set(value){descriptor.set.call(this,value);sync();}});
+    }
+    new MutationObserver(sync).observe(select,{childList:true,subtree:true,attributes:true,characterData:true});
+    sync();
+  }
+  document.querySelectorAll('select').forEach(enhance);
+  new MutationObserver(changes => {
+    for (const change of changes) for (const node of change.addedNodes) {
+      if (node.nodeType !== 1 || !node.isConnected) continue;
+      if (node.matches('select')) enhance(node);
+      else node.querySelectorAll('select').forEach(enhance);
+    }
+  }).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
 </body>
 </html>
