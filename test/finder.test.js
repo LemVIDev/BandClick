@@ -90,3 +90,27 @@ test('validates input and enforces both limits, resetting at Pacific midnight', 
   time = Date.parse('2026-01-02T08:00:00Z');
   assert.equal((await request(handler,'Song')).status,200);
 });
+
+test('labels suggested parts as estimates and preserves section order and ranges', async () => {
+  const handler = createFinder({key:'test', fetcher:provider({
+    bpm:91, meter:'4/4', rehearsal:true,
+    sections:[{name:'Intro',bars:8},{name:'Verse 1',bars:20},{name:'Outro',range:[16,20]}]
+  })});
+  const {data} = await request(handler, 'Silver lining', 'Grent perez');
+  assert.equal(data.rehearsal,true);
+  assert.deepEqual(data.counts.map(c => c.name), ['Intro','Verse 1','Outro']);
+  assert.ok(data.counts.every(c=>c.uncertain));
+  assert.deepEqual(data.counts[2].range,[16,20]);
+});
+
+test('tempo-only responses leave the arrangement unknown without caching an empty search', async () => {
+  let calls = 0;
+  const handler = createFinder({key:'test',fetcher:(url,options)=>{
+    if (url.includes('googleapis')) calls++;
+    return provider({bpm:92,meter:'4/4',sections:[]})(url,options);
+  }});
+  const search = () => request(handler, 'Silver lining', 'Grent perez');
+  assert.deepEqual((await search()).data.counts, []);
+  assert.equal((await search()).data.primaryTempo,92);
+  assert.equal(calls,2);
+});

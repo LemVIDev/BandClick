@@ -12371,11 +12371,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const estimate = $('answerDuration');
     const details = [];
     let mismatch = false;
-    if (known && meter && +meter[1] && +meter[1] <= 32 && answerBpm.validity.valid && answerBpm.value) {
+    if (meter && +meter[1] && +meter[1] <= 32 && answerBpm.validity.valid && answerBpm.value) {
       const seconds = 240 * +meter[1] / (+meter[2] * +answerBpm.value);
-      details.push('Estimated ' + durationText(min * seconds) + (min === max ? '' : '–' + durationText(max * seconds)));
+      if (known) details.push('Estimated ' + durationText(min * seconds) + (min === max ? '' : '–' + durationText(max * seconds)));
       const margin = Math.max(5, recordingSeconds * .05);
-      mismatch = !!recordingSeconds && (min * seconds > recordingSeconds + margin || max * seconds < recordingSeconds - margin);
+      mismatch = known && !!recordingSeconds && (min * seconds > recordingSeconds + margin || max * seconds < recordingSeconds - margin);
+      if (recordingSeconds && (mismatch || !known)) {
+        details.push('About ' + Math.round(recordingSeconds / seconds) + ' bars at this tempo');
+      }
     }
     if (recordingSeconds) details.push('Recording ' + durationText(recordingSeconds));
     if (mismatch) details.push('Lengths differ. Check tempo and repeats.');
@@ -12388,11 +12391,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const number = el('input', { type: 'number', 'aria-label': 'Bars', inputmode: 'numeric', placeholder: 'Unknown', min: 1, max: 999, required: '' });
     label.value = name;
     number.value = count || '';
+    if (info.rehearsal && count) {
+      number.style.color = 'var(--warn)';
+      number.addEventListener('input', () => { number.style.color = ''; });
+    }
     const row = el('div', { class: 'answer-row' }, [label, number, el('button', {
       type: 'button', class: 'ghost iconbtn', 'aria-label': 'Remove section', html: ICON.close,
       on: { click: () => { row.remove(); updateTotal(); } }
     })]);
-    if (info.uncertain && !info.range) {
+    if (info.uncertain && !info.range && (!info.rehearsal || !count)) {
       row.append(el('div', {class:'bar-review', text:count ? 'Estimated. Check this count.' : 'Enter the missing bar count.'}));
     }
     if (info.measures || info.conflict || info.range) {
@@ -12465,7 +12472,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     offer(tempos, answerBpm, ' BPM');
     offer(meters, answerMeter, '');
     rows.replaceChildren();
-    for (const c of counts) addRow(c.name, c.bars, c);
+    for (const c of counts) addRow(c.name, c.bars, {...c, rehearsal:data.rehearsal});
     updateTotal();
     $('answerStatus').textContent = status;
     $('readProgress').classList.add('hide');
@@ -12737,8 +12744,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           : ' Try a screenshot or enter the timing below.'));
         return;
       }
-      const notes = ['AI estimate. Check the recording, tempo and section lengths.', data.conversion];
-      if (!data.counts.length) notes.push('No section lengths found. Add parts or import a screenshot.');
+      const notes = [data.rehearsal && data.counts.length
+        ? 'Suggested practice arrangement. Exact section lengths are unavailable. Check each part against the recording.'
+        : 'AI estimate. Check the recording, tempo and section lengths.', data.conversion];
+      if (!data.counts.length) notes.push('No section lengths found. Check the artist and version or import a screenshot.');
       if (data.variableTempo) notes.push('Tempo varies. Playback uses a steady click.');
       if (data.tempos.length > 1) notes.push('Changing tempo does not rescale bars.');
       showAnswer(data, notes.filter(Boolean).join(' '));
