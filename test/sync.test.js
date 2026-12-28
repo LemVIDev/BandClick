@@ -95,7 +95,10 @@ test('lookup preserves conflicting tempo reports and does not invent missing sec
 
 test('screenshot table keeps order, repeats and wrapped names, ignoring other numbers', () => {
   const data = T.scanFacts([
+    'Clementine by grent perez bpm and bars per part',
     '"Clementine" by grentperez has a tempo of 77 BPM in 4/4 time.',
+    'Some trackers report 115 BPM (3/4 or 6/8 feel) or 154 BPM (double-time).',
+    'In standard 4/4 time at 77 BPM (with 4 beats per bar), the song breaks down as follows.',
     'Section    Bars       Chord Progression',
     'Intro      4 bars     (1) (1) (2)', 'Verse 1    12 bars', 'Chorus 1 12 bars',
     'Verse 2 8 bars', 'Pre- 4 bars', 'Chorus    (1) (1)', 'Chorus 2 12 bars',
@@ -103,11 +106,86 @@ test('screenshot table keeps order, repeats and wrapped names, ignoring other nu
   ].join('\n'));
   assert.equal(data.title, 'Clementine');
   assert.equal(data.artist, 'grentperez');
-  assert.deepEqual([...data.tempos], [77]);
-  assert.deepEqual([...data.meters], ['4/4']);
+  assert.equal(data.table, true);
+  assert.deepEqual([...data.tempos], [77, 115, 154]);
+  assert.deepEqual([...data.meters], ['4/4', '3/4', '6/8']);
+  assert.equal(data.primaryTempo, 77);
+  assert.equal(data.primaryMeter, '4/4');
+  assert.equal(data.doubleTime, 154);
   assert.deepEqual(Array.from(data.counts, c => c.name), ['Intro', 'Verse 1', 'Chorus 1', 'Verse 2',
     'Pre-Chorus', 'Chorus 2', 'Bridge / Solo', 'Chorus 3', 'Outro']);
   assert.equal(data.counts.reduce((sum, c) => sum + c.bars, 0), 76);
+});
+
+test('parenthesized list uses inclusive measures and splits only explicit sections', () => {
+  const data = T.scanFacts([
+    '“| Saw Your Face” by Malcolm Todd is played', 'at 107 BPM in 4/4 time.',
+    'The song runs for roughly 82–83 bars total using a repeating 4-bar loop.',
+    'Section-by-Section Bar Count',
+    '• Intro (8 bars): Measures 1–8 (2 cycles of the 4-bar chord loop).',
+    '• Verse 1 & Pre-Chorus (16 bars):', 'Measures 9–24 (8 bars for Verse 1,',
+    'followed immediately by 8 bars for the', 'Pre-Chorus).',
+    '• Chorus 1 (12–13 bars): Measures 25–37 (3 cycles with a 1-bar',
+    'tag/turnaround before the next section).',
+    '• Verse 2 | Refrain (12 bars): Measures 38–', '49 (3 cycles).',
+    '• Chorus 2 (8 bars): Measures 50–57', '• Solo (8 bars): Measures 58–65',
+    '• Chorus 3 (8 bars): Measures 66–73', '• Outro (8–9 bars): Measures 74–82'
+  ].join('\n'));
+  assert.equal(data.title, 'I Saw Your Face');
+  assert.equal(data.artist, 'Malcolm Todd');
+  assert.deepEqual([...data.tempos], [107]);
+  assert.deepEqual([...data.meters], ['4/4']);
+  assert.equal(data.table, false);
+  assert.deepEqual(Array.from(data.counts, c => [c.name, c.bars]), [
+    ['Intro',8], ['Verse 1',8], ['Pre-Chorus',8], ['Chorus 1',13], ['Verse 2 / Refrain',12],
+    ['Chorus 2',8], ['Solo',8], ['Chorus 3',8], ['Outro',9]
+  ]);
+  assert.deepEqual([...data.counts[3].measures], [25, 37]);
+  assert.equal(data.counts.reduce((sum, c) => sum + c.bars, 0), 82);
+});
+
+test('colon list keeps repeated parts, ignores chord notes and leaves a range open', () => {
+  const data = T.scanFacts([
+    '4:03', 'kabisado bpm and ba...', 'AI Overview',
+    '“Kabisado” by IV of Spades runs at 73 BPM',
+    '(or 146 BPM double-time) in 4/4 time, in the key of D flat major.',
+    'Here is the standard bar breakdown per', 'section (counted at 73 BPM, where 1 bar = 4 beats).',
+    '• Intro: 4 bars (1 bar per chord)', '• Verse 1: 8 bars (played 2x)',
+    '• Pre-Chorus: 4 bars', '• Chorus 1: 8 bars (for 2 bars,', 'then 1 bar per chord)',
+    '• Verse 2: 4 bars', 'e Pre-Chorus: 4 bars', '• Chorus 2: 8 bars',
+    '• Bridge: 8 bars (for 1 bar, then 2 bars, played 2x)', '• Chorus 3: 8 bars',
+    '• Guitar Solo / Outro: 8–12 bars (', 'vamp/fade-out)'
+  ].join('\n'));
+  assert.equal(data.table, false);
+  assert.equal(data.title, 'Kabisado');
+  assert.equal(data.artist, 'IV of Spades');
+  assert.deepEqual([...data.tempos], [73, 146]);
+  assert.equal(data.primaryTempo, 73);
+  assert.equal(data.doubleTime, 146);
+  assert.deepEqual(Array.from(data.counts, c => [c.name, c.bars]), [
+    ['Intro',4], ['Verse 1',8], ['Pre-Chorus',4], ['Chorus 1',8], ['Verse 2',4],
+    ['Pre-Chorus',4], ['Chorus 2',8], ['Bridge',8], ['Chorus 3',8], ['Guitar Solo / Outro',null]
+  ]);
+  assert.deepEqual([...data.counts.at(-1).range], [8, 12]);
+});
+
+test('scanner requires explicit tempo and bar evidence when labels are ambiguous', () => {
+  const data = T.scanFacts([
+    'Tempo 72 BPM or 144 BPM', 'Intro: Measures 1–8',
+    'Verse 1 + Refrain (16 bars): 4 bars for Verse 1 and 8 bars for Refrain',
+    'Chorus (12–13 bars): Measures 25–42', 'Bridge: 8 bars, Measures 9–15',
+    'Solo 8–12 bars', 'Outro: 0–9 bars'
+  ].join('\n'));
+  assert.equal(data.primaryTempo, null);
+  assert.equal(data.doubleTime, null);
+  assert.deepEqual(Array.from(data.counts, c => c.bars), [8, 16, null, null, null, null]);
+  assert.equal(data.counts[1].name, 'Verse 1 + Refrain');
+  assert.ok(data.counts[2].conflict && data.counts[3].conflict && data.counts[5].conflict);
+  assert.deepEqual([...data.counts[4].range], [8,12]);
+  const wrapped = T.scanFacts('Double-time: 144 BPM or 72 BPM\nVerse 2 & Pre-\nChorus: 12 bars (Verse 2: 8 bars, Pre-Chorus: 4 bars)');
+  assert.equal(wrapped.primaryTempo, 72);
+  assert.equal(wrapped.doubleTime, 144);
+  assert.deepEqual(Array.from(wrapped.counts, c => c.bars), [8,4]);
 });
 
 test('screenshot shows competing timings and preserves unknown section lengths', () => {

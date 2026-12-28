@@ -347,6 +347,11 @@ body:has(#answer[open]) { overflow: hidden; }
 #answer .answer-row svg { width: 16px; }
 #answer .answer-row:focus-within { border-color: var(--accent); }
 #choices button { background: var(--accent-soft); color: var(--accent); font-size: 14px; margin: 0 6px 6px 0; padding-inline: 10px; }
+#answerTotal.interval { color: var(--warn); font-size: 18px; letter-spacing: -.6px; }
+.bar-review { grid-column: 1 / -1; color: var(--warn); font-size: 13px; padding-bottom: 10px; }
+.bar-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bar-options button { background: var(--surface-2); border: 1px solid var(--line-strong); min-width: 44px; padding: 0 10px; }
+#choices button[aria-pressed=true], .bar-options button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 #addAnswerRow { padding-inline: 0; color: var(--accent); font-size: 14px; }
 #answerSource { display: block; color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #otherWays .finder-row { margin-top: 8px; }
@@ -687,7 +692,7 @@ body.onstage { overflow: hidden; }
           Import screenshot
         </button>
         <input hidden type="file" accept="image/*" id="scanFile" aria-label="Song timing screenshot">
-        <p class="note" id="lookupNote">Search Wikipedia or scan a screenshot on this device. Check timing before saving.</p>
+        <p class="note" id="lookupNote">Search Wikipedia or scan a table or list on this device. Check timing before saving.</p>
         <div id="googleLookup">
           <div class="finder-row">
             <button type="button" id="findTempo">Google BPM</button>
@@ -11242,11 +11247,99 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return Math.max(0, Math.ceil((seconds + 0.18 - before) * 1000));
   }
 
-  // Parse only timing metadata. Require a bar unit or a table headed Bars,
-  // so a section number or a chord annotation cannot become a bar count.
+  const sectionKind = String.raw`(?:intro(?:duction)?|verse|(?:pre|post)[ -]?chorus|chorus|bridge|(?:guitar |drum )?solo|refrain|instrumental|interlude|outro|break(?:down)?|hook|ending|coda|tag|vamp)`;
+  const partName = sectionKind + '(?:\\s*(?:\\d{1,2}|[A-D]))?';
+  const combined = partName + '(?:\\s*(?:[&/+]|\\band\\b)\\s*' + partName + ')*';
+  const tableHeading = /^(?:section|part)\s+(?:bars?|measures?)\b/i;
+  // Match a count only directly after a section heading, never in the
+  // accompanying chord description or in a sentence about the overall song.
+  const countedPart = new RegExp('^(' + combined + ')' +
+    '(?:\\s*[:(]\\s*\\(?\\s*|\\s+(?:-\\s*)?)(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?\\s*(?:bars?|measures?)\\b(.*)$', 'i');
+  const measuredPart = new RegExp('^(' + combined + ')\\s*[:( -]+(measures?\\s+\\d+\\s*-.*)$', 'i');
+  const uncountedPart = new RegExp('^(' + combined + ')\\s*:?\\s*(?:(?:unknown|\\?|-)\\s*(?:\\(.*)?)?$', 'i');
+  const numericRow = new RegExp('^(' + combined + ')\\s+(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?$', 'i');
+  const slashBeforePart = new RegExp('\\|\\s*(?=' + sectionKind + '\\b)', 'gi');
+
+  function sectionRows(lines) {
+    const records = [];
+    const hasUnits = /\d+\s*(?:bars?|measures?)\b/i.test(lines.join(' '));
+    let table = false;
+    for (let i = 0; i < lines.length; i++) {
+      let s = lines[i].replace(/^[^\w]+/, '');
+      if (tableHeading.test(s.replace(/\|/g, ' '))) { table = true; continue; }
+      // OCR can interpret a slash between names as a table divider.
+      s = s.replace(slashBeforePart, '/ ').replace(/\|/g, ' ');
+      if (/^[eo]\s+/i.test(s)) s = s.slice(1).trim();
+      const next = lines[i + 1] || '';
+      // Wrapped cells put the second half of a name beside the next line
+      // of the description. Wrapped list headings put the count below it.
+      if (/^(pre|post)\s*-?\s+\d/i.test(s) && /^chorus\b/i.test(next)) {
+        s = s.replace(/^(pre|post)\s*-?\s*/i, '$1-Chorus ');
+        i++;
+      } else if (/^bridge\s*\/\s*\d/i.test(s) && /^solo\b/i.test(next)) {
+        s = s.replace(/^bridge\s*\/\s*/i, 'Bridge / Solo ');
+        i++;
+      } else if (/(?:[&/+]|pre-|post-|\(\d+\s*-)$/i.test(s) ||
+                 (uncountedPart.test(s) && /^(?:\(?\d{1,3}\s*(?:bars?|measures?|-)|measures?\s+\d)/i.test(next))) {
+        const joined = (s + ' ' + next).replace(/\b(pre|post)-\s+chorus/ig, '$1-Chorus');
+        if (countedPart.test(joined) || measuredPart.test(joined)) { s = joined; i++; }
+      }
+      s = s.replace(/\s+/g, ' ').replace(/\b(pre|post)\s*[- ]?\s*chorus/ig, '$1-Chorus')
+        .replace(/([a-z])-(?=\d)/ig, '$1 ')
+        .replace(/\b(verse|chorus|bridge)\s*[Il!](?=\s*[:(&/]|\s+\d)/ig, '$1 1');
+      const counted = s.match(countedPart);
+      const measured = !counted && s.match(measuredPart);
+      const numeric = table && !hasUnits && s.match(numericRow);
+      const match = counted || measured || numeric || s.match(uncountedPart);
+      if (match) {
+        const name = match[1].replace(/\s*([/&+])\s*/g, ' $1 ').replace(/([a-z])(\d+)/gi, '$1 $2');
+        const first = counted || numeric ? +match[2] : null;
+        const last = match[3] ? +match[3] : first;
+        records.push({ name, first, last, detail: counted?.[4] || measured?.[2] || '' });
+      } else if (records.length && !table) {
+        // Keep the rest of this bullet only for measure spans and explicit splits.
+        const row = records[records.length - 1];
+        if (row.detail.length < 600) row.detail += ' ' + lines[i];
+      }
+    }
+    return { table, counts: records.flatMap(resolveSection) };
+  }
+
+  function resolveSection({ name, first, last, detail }) {
+    if (first === 0 || last < first) return [{ name, bars: null, conflict: true }];
+    const row = { name, bars: first === last ? first : null };
+    const span = detail.match(/^[\s):.,-]*measures?\s*(\d{1,5})\s*-\s*(\d{1,5})\b/i);
+    if (first !== last) row.range = [first, last];
+    if (span) {
+      const start = +span[1], end = +span[2], length = end - start + 1;
+      if (start < 1 || end < start || length > 999 || (first && (length < first || length > last))) {
+        row.bars = null;
+        row.conflict = true;
+      } else if (!row.bars) {
+        row.bars = length;
+        row.measures = [start, end];
+      }
+    }
+
+    // Only split a combined label when all named amounts are explicit and
+    // add back up to the stated count. A shared total alone is not a split.
+    const names = name.split(/\s+(?:[&/+]|and)\s+/i);
+    if (names.length > 1 && row.bars) {
+      const amount = new RegExp('\\b(\\d{1,3})\\s+bars?\\s+for\\s+(?:the\\s+)?(' + partName + ')\\b' +
+        '|\\b(' + partName + ')\\s*[:(]\\s*(\\d{1,3})\\s+bars?\\b', 'gi');
+      const parts = Array.from(detail.matchAll(amount), m => ({ name: m[2] || m[3], bars: +(m[1] || m[4]) }));
+      const key = label => label.toLowerCase().replace(/[\s-]/g, '');
+      if (parts.length === names.length && parts.every((p, i) => p.bars > 0 && key(p.name) === key(names[i])) &&
+          parts.reduce((sum, p) => sum + p.bars, 0) === row.bars) {
+        return names.map((name, i) => ({ name, bars: parts[i].bars }));
+      }
+    }
+    return [row];
+  }
+
   function scanFacts(text) {
     const lines = text.replace(/[“”]/g, '"').replace(/[\u00a0\u202f]/g, ' ')
-      .replace(/[–—−]/g, '-').replace(/[|]/g, ' ').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      .replace(/[‐‑‒–—−]/g, '-').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const body = lines.join(' ');
     const { tempos, meters } = songFacts(body);
     for (const m of body.matchAll(/\bbpm\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)\b/gi)) {
@@ -11256,40 +11349,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const meter = m[1] + '/' + m[2];
       if (+m[1] >= 1 && +m[1] <= 32 && !meters.includes(meter)) meters.push(meter);
     }
-    const counts = [];
-    const section = /^(intro(?:duction)?|verse|(?:pre|post)[ -]?chorus|chorus|bridge(?:\s*\/\s*solo)?|(?:guitar |drum )?solo|refrain|instrumental|interlude|outro|break(?:down)?|hook|ending|coda|tag|vamp)\b/i;
-    let table = false;
-    const hasUnits = /\d+\s*(?:bars?|measures?)\b/i.test(body);
-    for (let i = 0; i < lines.length; i++) {
-      let line = lines[i].replace(/^[^\w]+/, '');
-      if (/^(section|part)\b.*\b(?:bars?|measures?)\b/i.test(line)) { table = true; continue; }
-      // A narrow first column can wrap across two lines, next to a long third column.
-      if (/^(pre|post)\s*-?\s/i.test(line) && /^chorus\b/i.test(lines[i + 1] || '')) {
-        line = line.replace(/^(pre|post)\s*-?\s*/i, '$1-Chorus ');
-        i++;
-      } else if (/^bridge\s*\//i.test(line) && /^solo\b/i.test(lines[i + 1] || '')) {
-        line = line.replace(/^bridge\s*\/\s*/i, 'Bridge / Solo ');
-        i++;
-      }
-      const match = line.match(section);
-      if (!match) continue;
-      let name = match[1].replace(/^(pre|post)\s*-?\s*chorus/i, '$1-Chorus');
-      let rest = line.slice(match[0].length).trim().replace(/^\s*[:–-]\s*/, '');
-      if (!rest && /^\d{1,3}\s*(bars?|measures?)\b/i.test(lines[i + 1] || '')) rest = lines[++i];
-      const row = rest.match(/^(?:(\d{1,2}|[A-D])\s*[:.-]?\s+)?(\d{1,3})\s*(?:bars?|measures?)\b/i)
-        || (table && !hasUnits && rest.match(/^(?:(\d{1,2}|[A-D])\s+)?(\d{1,3})$/i));
-      if (row) {
-        if (row[1]) name += ' ' + row[1];
-        counts.push({ name, bars: +row[2] || null });
-      } else if (table || !rest || /^\d{1,2}\b|^\?/.test(rest)) {
-        const num = rest.match(/^(\d{1,2})(?:\s+(?:unknown|\?)|$)/i);
-        counts.push({ name: num ? name + ' ' + num[1] : name, bars: null });
-      }
-    }
-    const credit = lines.slice(0, 6).map(line => line.match(/^"?([^"]{1,80}?)"?\s+by\s+(.{1,65}?)(?:\s+(?:has|is|bpm|tempo)\b|$)/i)).find(Boolean);
-    return { tempos, meters, counts, title: credit?.[1]?.trim() || '', artist: credit?.[2]?.trim() || '' };
+    const fast = body.match(/\b(\d{2,3})\s*bpm\s*[(,]?\s*(?:in\s+)?double[ -]*time\b/i)
+      || body.match(/\bdouble[ -]*time\s*(?:at|:|\()?\s*(\d{2,3})\s*bpm\b/i);
+    const doubleTime = fast && tempos.includes(+fast[1]) ? +fast[1] : null;
+    const basis = body.match(/\bin\s+standard\s+(\d{1,2})\s*[⁄/]\s*(2|4|8|16)\s+time\s+at\s+(\d{2,3})\s*bpm\b/i);
+    const primaryMeter = basis && meters.includes(basis[1] + '/' + basis[2]) ? basis[1] + '/' + basis[2] : null;
+    const counted = body.match(/\bcounted\s+at\s+(\d{2,3})\s*bpm\b/i);
+    const primaryTempo = counted && tempos.includes(+counted[1]) ? +counted[1]
+      : basis && tempos.includes(+basis[3]) ? +basis[3]
+      : doubleTime && tempos.length === 2 && tempos.includes(doubleTime / 2) ? doubleTime / 2 : null;
+    const credits = lines.slice(0, 10).map(line => line.replace(/^"\|\s/, '"I ')
+      .match(/^"?([^"]{1,80}?)"?\s+by\s+(.{1,65}?)(?=\s+(?:has|is|was|runs\s+at|plays\s+at|bpm|tempo|\d+\s*bpm)\b|$)/i));
+    const credit = credits.find(c => c?.[0].startsWith('"')) || credits.find(Boolean);
+    return { tempos, meters, primaryTempo, primaryMeter, doubleTime, ...sectionRows(lines),
+      title: credit?.[1]?.trim() || '', artist: credit?.[2]?.trim() || '' };
   }
-
 
   const api = { scanFacts, voicePart, countLead, beatSec, songFacts, parseParts, normalize, sectionRange, sectionIndexForBar, ClickIterator, toLocalTime, bestOffset, speakerDelay, followClock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -12270,12 +12344,23 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function updateTotal() {
     const values = Array.from(rows.querySelectorAll('input[type=number]'));
-    const complete = values.length && values.every(input => input.validity.valid);
+    let min = 0, max = 0, known = values.length > 0;
+    for (const input of values) {
+      if (input.validity.valid) {
+        min += Number(input.value);
+        max += Number(input.value);
+      } else if (!input.value && input.dataset.low) {
+        min += Number(input.dataset.low);
+        max += Number(input.dataset.high);
+      } else known = false;
+    }
     $('unknownParts').classList.toggle('hide', !!values.length);
-    $('answerTotal').classList.toggle('missing', !complete);
-    $('answerTotal').textContent = complete ? values.reduce((sum, input) => sum + Number(input.value), 0) : 'Unknown';
+    const total = $('answerTotal');
+    total.classList.toggle('missing', !known);
+    total.classList.toggle('interval', known && min !== max);
+    total.textContent = !known ? 'Unknown' : min === max ? min : min + '–' + max;
   }
-  function addRow(name, count) {
+  function addRow(name, count, info = {}) {
     const label = el('input', { type: 'text', 'aria-label': 'Section name', placeholder: 'Section name', maxlength: 100, required: '' });
     const number = el('input', { type: 'number', 'aria-label': 'Bars', inputmode: 'numeric', placeholder: 'Unknown', min: 1, max: 999, required: '' });
     label.value = name;
@@ -12284,6 +12369,37 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       type: 'button', class: 'ghost iconbtn', 'aria-label': 'Remove section', html: ICON.close,
       on: { click: () => { row.remove(); updateTotal(); } }
     })]);
+    if (info.measures || info.conflict || info.range) {
+      const help = el('div', { class: 'bar-review' });
+      const reported = info.range?.join('–');
+      if (info.conflict) {
+        help.textContent = 'Counts disagree. Check this section.';
+      } else if (info.measures) {
+        help.textContent = 'Measures ' + info.measures.join('–') + ' give ' + count + ' bars. Check this count.';
+      } else {
+        const [low, high] = info.range;
+        number.dataset.low = low;
+        number.dataset.high = high;
+        number.placeholder = reported;
+        help.textContent = 'Choose a length or enter your own count.';
+        if (high - low <= 6) {
+          const options = el('div', { class: 'bar-options' });
+          for (let n = low; n <= high; n++) {
+            const option = el('button', { type: 'button', text: n, 'aria-label': n + ' bars', 'aria-pressed': 'false' });
+            option.onclick = () => {
+              number.value = n;
+              number.dispatchEvent(new Event('input', { bubbles: true }));
+            };
+            options.append(option);
+          }
+          number.addEventListener('input', () => {
+            for (const button of options.children) button.setAttribute('aria-pressed', String(button.textContent === number.value));
+          });
+          help.append(options);
+        }
+      }
+      row.append(help);
+    }
     rows.append(row);
     return label;
   }
@@ -12293,24 +12409,37 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const { tempos = [], meters = [], counts = [] } = data;
     $('answerTitle').value = searchTitle.value.trim() || data.title || '';
     $('answerArtist').value = searchArtist.value.trim() || data.artist || '';
-    answerBpm.value = tempos.length === 1 ? Math.round(tempos[0]) : '';
-    answerMeter.value = meters.length === 1 ? meters[0] : '';
+    answerBpm.value = data.primaryTempo || (tempos.length === 1 ? Math.round(tempos[0]) : '');
+    answerMeter.value = data.primaryMeter || (meters.length === 1 ? meters[0] : '');
     const choices = $('choices');
     choices.replaceChildren();
+    answerBpm.oninput = answerMeter.oninput = null;
     function offer(values, input, unit) {
       if (values.length < 2) return;
-      choices.append(el('p', { class: 'note', text: unit ? 'Choose the tempo for your recording' : 'Choose the meter for your recording' }));
-      for (const value of values) {
-        choices.append(el('button', { type: 'button', text: value + unit, on: { click: () => {
-          input.value = unit ? Math.round(value) : value;
-          $('answerError').textContent = '';
-        } } }));
+      const prompt = unit && data.primaryTempo ? 'Bar counts use ' + data.primaryTempo + ' BPM'
+        : unit ? 'Choose the tempo for your recording' : 'Choose the meter for your recording';
+      choices.append(el('p', { class: 'note', text: prompt }));
+      const group = el('div');
+      function refresh() {
+        for (const button of group.children) button.setAttribute('aria-pressed', String(button.value === input.value));
       }
+      for (const value of values) {
+        const caption = value + unit + (unit && value === data.doubleTime ? ' · double-time' : '');
+        const button = el('button', { type: 'button', text: caption, value: unit ? Math.round(value) : value });
+        button.onclick = () => {
+          input.value = button.value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        group.append(button);
+      }
+      choices.append(group);
+      input.oninput = refresh;
+      refresh();
     }
     offer(tempos, answerBpm, ' BPM');
     offer(meters, answerMeter, '');
     rows.replaceChildren();
-    for (const c of counts) addRow(c.name, c.bars);
+    for (const c of counts) addRow(c.name, c.bars, c);
     updateTotal();
     $('answerStatus').textContent = status;
     $('readProgress').classList.add('hide');
@@ -12339,6 +12468,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     for (const row of rows.children) {
       const [name, count] = row.querySelectorAll('input');
       if (!name.value.trim()) return warn('Name or remove this section.', name);
+      if (!count.value && count.dataset.low) return warn('Choose a bar count for ' + name.value.trim() + '.', count);
       if (!count.validity.valid && (save || count.value)) return warn('Fill in the bars or remove this section.', count);
       parts.push({ name: name.value.trim(), bars: count.value ? Number(count.value) : null });
     }
@@ -12465,7 +12595,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const facts = T.scanFacts(data.text);
       // Multi-column screenshots sometimes merge chord names into the bar
       // column. Read the left side again if the table labels are present.
-      if (/\bchord|bar breakdown|progression/i.test(data.text)) {
+      if (facts.table && /\bchord|bar breakdown|progression/i.test(data.text)) {
         const rect = { left: 0, top: 0, width: Math.round(canvas.width * 0.46), height: canvas.height };
         const left = await worker.recognize(canvas, { rectangle: rect });
         if (!isCurrent(id)) return;

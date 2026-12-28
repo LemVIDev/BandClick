@@ -36,10 +36,19 @@ Voice clips are already embedded in the web page. To regenerate them during deve
 Open **Songs → Song finder**. No signup or API key is required.
 
 - **Find song** searches English Wikipedia for a matching title and artist. Check the selected article. If it mentions only a few sections, add any missing parts and repeats in the correct order.
-- **Import screenshot** reads an image of a timing table, including a screenshot of a Google answer. Choose an image with a clear title, BPM, meter, section names and bar counts. The title and artist you entered take precedence. The first scan downloads the English Tesseract.js reader and language data from the BandClick server. All image processing happens on the device. The image and raw recognized text are not saved or uploaded.
+- **Import screenshot** reads tables and lists such as `Intro (8 bars)` and `Intro: 4 bars` in light or dark screenshots. Include the title, artist, BPM, meter and full section list. The title and artist you entered take precedence. The first scan downloads the English Tesseract.js reader and language data from the BandClick server. The image stays on your device. BandClick discards the image and raw text after reading them.
 - **Google BPM** and **Google parts** open the existing Google results in BandClick. These results are limited to the configured sites. Google's AI Overview is not available through the search widget.
 
-Check the popup before saving. Tap a value to edit it, choose among conflicting timings, and fill in unknown values. The total reflects only the listed sections. An unknown count keeps the total unknown. **Add to songs** saves a new copy to this browser. **Edit in finder** transfers the draft for further editing, using `?` for missing bar counts. Replace each question mark before saving.
+### Reviewing a scan
+
+Check the popup before saving. Tap any value to edit it.
+
+- BandClick selects the tempo used for counting when the text identifies it. A labeled double-time tempo stays available as an alternative. Changing the BPM leaves the bar counts unchanged.
+- Repeated sections stay in order. Combined names stay together unless the individual counts are explicit and add up to the section total.
+- Measure numbers include both ends. For example, measures 25–37 give 13 bars. Check the highlighted counts. If a measure span disagrees with the stated length, enter the correct count.
+- If a range such as 8–12 bars remains open, the total shows a range too. Choose a length or type a count before continuing. Missing lengths keep the total unknown.
+
+**Add to songs** saves a new copy to this browser. **Edit in finder** transfers the draft for further editing, using `?` for missing bar counts. Replace each question mark before saving.
 
 ### Google search settings
 
