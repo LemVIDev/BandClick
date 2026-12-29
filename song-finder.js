@@ -15,9 +15,9 @@ async function wikidataTempos(read, item) {
 }
 
 async function metadata(fetcher, title, artist) {
-  const query = new URLSearchParams({ term: title + ' ' + artist, entity: 'song', limit: '10' });
+  const query = new URLSearchParams({ term: title + ' ' + artist, entity: 'song', limit: '30' });
   const wiki = new URLSearchParams({action:'query', format:'json', formatversion:'2', generator:'search',
-    gsrsearch:'intitle:"' + title.replace(/"/g, '') + '" ' + artist + ' song', gsrlimit:'1',
+    gsrsearch:'intitle:"' + title.replace(/"/g, '') + '" ' + artist + ' song', gsrlimit:'4',
     prop:'extracts|pageprops', ppprop:'wikibase_item', explaintext:'1'});
   async function read(url) {
     const res = await fetcher(url, {signal: AbortSignal.timeout(7000), headers:{'User-Agent':'BandClick/1.0 (https://github.com/LemVIDev/BandClick)'}});
@@ -28,9 +28,9 @@ async function metadata(fetcher, title, artist) {
     read('https://itunes.apple.com/search?' + query).catch(() => null),
     read('https://en.wikipedia.org/w/api.php?' + wiki).catch(() => null)
   ]);
-  const key = s => clean(s, 6000).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const key = s => clean(s, 6000).normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const matches = t => key(title) && key(t) === key(title);
-  const track = catalog?.results?.find(t => matches(t.trackName) && (!artist || key(t.artistName) === key(artist)));
+  const track = catalog?.results?.find(t => matches(t.trackName) && (!artist || key(clean(t.artistName).replace(/^the +/i,'')) === key(artist.replace(/^the +/i,''))));
   const performer = clean(track?.artistName) || artist;
   const page = articles?.query?.pages?.find(p => !/may refer to:/i.test(p.extract) && matches(p.title.split(' (')[0]) && Number.isInteger(p.pageid)
     && /\b(song|single|recording|track)\b/i.test(p.extract) && key(performer)

@@ -74,7 +74,9 @@ function drop(ws) {
   ws.code = null;
 }
 
+let peerId=0;
 wss.on('connection', (ws) => {
+  ws.peerId=String(++peerId);
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (raw) => {
@@ -98,10 +100,19 @@ wss.on('connection', (ws) => {
       send(ws, { t: 'joined', code, n: count(s) });
       return everyone(s, { t: 'members', n: count(s) }, ws);
     }
+    if (m.t === 'band2') {
+      const group=sessions.get(ws.code)
+      if (!group || !m.data || JSON.stringify(m.data).length>1024) return
+      if(group.host===ws && m.data.kind==='hello')
+        group.members.forEach(w=>send(w,{t:'band2',id:'host',data:{kind:'hello'}}))
+      else if(group.members.has(ws) && ['status','resync'].includes(m.data.kind))
+        send(group.host,{t:'band2',id:ws.peerId,data:m.data})
+      return
+    }
     if (m.t === 'cmd') {
       const s = sessions.get(ws.code);
       if (!s || s.host !== ws || !m.payload) return;
-      s.members.forEach((w) => send(w, { t: 'cmd', ...m.payload }));
+      s.members.forEach((w) => send(w, { ...m.payload, t:'cmd' }));
     }
   });
   ws.on('close', () => drop(ws));

@@ -2,9 +2,11 @@
 
 **One band. One click.**
 
+[Open BandClick](https://bandclick-rwdl.onrender.com/) · [Download Android 2.0 RC2](https://raw.githubusercontent.com/LemVIDev/BandClick/f29eaabb5301f5fa9dfe23e17c9077ca67a7a00e/BandClick.apk) · [Release notes](https://github.com/LemVIDev/BandClick/releases/tag/v2.0.0-rc2)
+
 BandClick gives bands and worship teams a budget-friendly way to share a click track without investing in an expensive in-ear monitor (IEM) setup. Each musician can use their own phone and earphones to follow the same beat, count-ins and song cues.
 
-BandClick handles timing cues only. For a personal mix of live vocals and instruments, you’ll still need a monitoring system.
+BandClick can mix the click, voice and a selected backing file on each device. For a personal mix of live vocals and instruments, you’ll still need a monitoring system.
 
 ## Running the server
 

@@ -207,10 +207,10 @@ test('first spoken cue has room before the countdown in simple and compound mete
         const section = { name:'Instrumental', bars:2, beats, den, bpm };
         const it = new T.ClickIterator({ sections:[section] }, { countIn });
         let e = it.next();
-        while (!e.cueNum) e = it.next();
+        while (!e.cueNum && !e.intro) e = it.next();
         const lead = T.countLead(section, countIn, 1) / 1000;
         assert.ok(lead + e.t >= 1.179);
-        assert.equal(e.cueNum, Math.min(3, beats));
+        if(countIn===2) assert.equal(e.intro,1); else assert.equal(e.cueNum, Math.min(3, beats));
       }
     }
   }
@@ -249,7 +249,7 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
   }
   const settings = { sound:'click', click:true, voice:true, latency:0, voiceLead:500 };
   const env = {
-    T, ctx, settings, atob, $: () => ({ textContent:data }), nowMs: () => ctx.currentTime*1000,
+    T, ctx, settings, atob, store:{get:()=>({})}, document:{hidden:false}, window:{}, nextGig:{}, role:"solo",queue2:[],bus:()=>ctx.destination,attachTrack(){},nativeControl(){},speakMemo(){},backNode:null, $: () => ({ classList:{contains:()=>false}, textContent:data }), nowMs: () => ctx.currentTime*1000,
     performance:{ now: () => ctx.currentTime*1000 }, clearInterval() {}, setInterval() {},
     ensureAudio() {}, setPlayingUI() {}, prepareStage() {}, showStage() {}, navigator:{}
   };
@@ -357,3 +357,21 @@ test('preserves labeled sections and repeats in the other sample scans', () => {
     assert.deepEqual(Array.from(draft.counts,c=>c.bars),counts,title);
   }
 });
+
+test('approximate, open and free-time bullet counts need review',()=>{
+ const d=T.scanFacts('Bar Breakdown (at 126 BPM)\n• Intro (Rubato / Free-Time): ~8 bars\n• Intro Riff (Full Band): 4 bars\n• Post-Chorus / Riff: 4 bars\n• Outro: 16+ bars')
+ assert.equal(d.primaryTempo,126)
+ assert.deepEqual(Array.from(d.counts,r=>r.bars),[8,4,4,16])
+ assert.ok(d.counts[0].approx && d.counts[3].approx)
+})
+test('two tempos, final section, numeric titles and ranges',()=>{
+ const d=T.scanFacts('"14" by Silent Sanctuary has a tempo of 85 BPM\nSection Bars (85 BPM) Bars (170 BPM)\nVerse 1 8 bars 16 bars\nFinal Pre-Chorus 8 bars 16 bars\nOutro 8–12 bars 16–24 bars')
+ assert.equal(d.title,'14')
+ assert.equal(d.paired,true)
+ assert.equal(d.primaryTempo,85)
+ assert.deepEqual(Array.from(d.counts,r=>r.bars),[8,8,null])
+})
+test('each offline voice supplies all the same labels and counts',()=>{
+ const keys=id=>Object.keys(JSON.parse(page.split('id="'+id+'">')[1].split('</script>')[0])).sort()
+ for(const name of ['voiceAwb','voiceRms']) assert.deepEqual(keys(name),keys('voiceData'))
+})
