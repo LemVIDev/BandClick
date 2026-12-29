@@ -951,7 +951,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
         <p class="note flush">Start at 0 ms with automatic timing. If this phone still sounds late, move right. Move left if it sounds early.</p>
       </div>
     </div>
-    <p class="note"><a href="https://raw.githubusercontent.com/LemVIDev/BandClick/d0f7cea321a74d5ca2a2b6c6197847838bb18356/BandClick.apk" target="_blank" rel="noopener">Download Android 2.0 RC5 ↗</a></p><button id="tourAgain" class="wide">App tutorial</button>
+    <p class="note"><a href="https://raw.githubusercontent.com/LemVIDev/BandClick/a3a2d9b4d21e2ca5fc782a1f0043f488a33affba/BandClick.apk" target="_blank" rel="noopener">Download Android 2.0 RC6 ↗</a></p><button id="tourAgain" class="wide">App tutorial</button>
     <div id="syncInfo" class="note"></div>
   </section>
 </main>
@@ -15992,7 +15992,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     act(d,'Close',()=>d.close(),'wide go')
   },'wide')
   act(about5,'Backup & restore',backup5,'wide')
-  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC5 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
+  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC6 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
   if(!store.get('bc.tourDone',false))welcome5()
   window.back5=()=>{
     if(!prefs5.hidden){back5.click();return true}
