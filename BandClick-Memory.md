@@ -1,7 +1,10 @@
 # BandClick project memory
 
 ## Start a new chat
-Continue BandClick from https://github.com/LemVIDev/BandClick. Read the current BandClick-Memory.md and AGENTS.md on main. Check the latest commits, web deployment and prereleases before editing. Keep existing saved songs and signing compatibility. My request follows.
+Attach this file alone and describe the change you want. The project context and development instructions are included below.
+
+## Instructions for the next chat
+Continue developing BandClick using the latest source at https://github.com/LemVIDev/BandClick. Before editing, check current main, the live web app and the latest releases including prereleases. Read the current [project memory](https://github.com/LemVIDev/BandClick/blob/main/BandClick-Memory.md) and [AGENTS.md](https://github.com/LemVIDev/BandClick/blob/main/AGENTS.md). Prefer the latest repository guidance if this copy is older. Preserve existing features, visual design, saved songs and Android signing compatibility. Update this memory file after every release, including the maintenance instructions below if they change. If repository access is unavailable, say what could not be verified.
 
 ## Product
 BandClick helps bands rehearse and perform with synchronized clicks, song sections and spoken cues on their own phones. The web app is https://bandclick-rwdl.onrender.com/. Android adds local hotspot sessions, native background playback and offline assets. A browser may suspend playback when locked. BandClick does not mix live instruments.
@@ -25,3 +28,19 @@ Mobile first. Near-black background, charcoal rounded cards, white text, lime ou
 The repository is the source of truth. Start from current main, keep Android and web in sync and read AGENTS.md for build and release steps. Do not rebuild from an old standalone workspace generator. Keep future handoffs short by updating this file after releases.
 
 Fresh chats need GitHub access for remote changes. Android builds can run without signing keys. Signing requires the original signing lineage and the owner's approval per run. If protected GitHub signing is unavailable, provide an unsigned handoff with its checksum for the owner. Never share private signing material in chats, commits or release files.
+
+## Included AGENTS.md instructions
+
+Read BandClick-Memory.md first. Check remote main and releases for changes from other workspaces. Keep that handoff current with releases. Use a feature branch for work awaiting publication. Production Render follows main. Do not publish an app update without user authorization.
+
+### Build and test
+- Run npm ci, node --test test/*.js, and npm start for the web app. Check the actual mobile views, fresh launch, saved data, tutorial replay and changed controls. Verify synchronization with two clients for timing changes.
+- Edit index.html for shared client behavior, server.js for the web service, community/ for the shared library, tutorials/ for streamed media and android/app/src/main for native behavior. Keep public client configuration separate from privileged server credentials.
+- Android uses JDK 17, SDK 35 and Gradle 8.11.1. From the repository root run python3 android/prepare.py followed by gradle -p android :app:assembleRelease. The script downloads a checksum-pinned public RC6 APK for offline media, OCR and client configuration. You can pass that signed APK path for offline preparation. Review the transform if tutorial code or assets change, especially offline clips and posters. Never commit generated assets.
+- Alternatively dispatch gh workflow run android.yml --ref BRANCH -f sign=false and verify the run commit. Use gh run download RUN_ID -n unsigned. A fresh chat needs repository and Actions access.
+- Before Android distribution, increment versionCode above the latest published build, update versionName in android/app/build.gradle.kts and align the display version. Keep com.lemvi.bandclick and the original signing lineage.
+
+### Release
+- Only request signing after checking the main commit, workflow and release changes. Verify android-release requires LemVIDev review and only permits main. If this cannot be confirmed, stay unsigned. Never approve signing on the owner's behalf. Dispatch gh workflow run android.yml --ref main -f sign=true only after setup. The owner approves each run on GitHub. Download the signed artifact and verify package, version, alignment, checksum and both certificates before release.
+- If signing is unavailable, hand off the unsigned APK, commit ID, change notes and SHA-256. The trusted owner workspace can run bash android/sign-release.sh INPUT.apk OUTPUT.apk with Android Build Tools 35 on PATH. Do not generate new signing keys.
+- Publish the approved signed BandClick.apk and SHA256SUMS.txt on android-downloads, update its README, then pin the new download commit in index.html and README.md on main. Create the corresponding GitHub prerelease. Verify the public binary byte-for-byte and check the live Render site. Never overwrite concurrent work. Report any physical-device checks still outstanding.
