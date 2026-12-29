@@ -593,6 +593,22 @@ body.onstage { overflow: hidden; }
 </section>
 
 <style>
+#toolWork:has(.composer){padding:0;background:none;border:0;margin-top:0}
+.composer .chordTop{display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
+#toolWork .chordTop button{padding:0 4px;min-height:38px;margin:0;color:var(--accent);font-size:14px;background:none}
+.chordRoots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#toolWork .chordRoots button{min-height:44px;margin:0;padding:0;border-radius:11px;font-size:17px}
+.chordActions{display:grid;grid-template-columns:1.55fr 1fr;gap:9px}
+#toolWork .chordActions button{padding:4px;font-size:15px;touch-action:manipulation}
+#toolWork .chordActions .go{background:var(--accent);color:var(--bg)}
+#toolWork .chordChoices{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.composer .bc-choice,.composer .chordChoices label{min-width:0}
+#toolWork .composer .bc-choice{padding:0 11px;gap:6px}
+#toolWork .composer textarea,#toolWork .composer output{display:block;width:100%;padding:11px 14px;border-radius:13px;line-height:1.45;font:600 17px/1.45 var(--font);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#toolWork .composer textarea{background:var(--surface);border:1px solid var(--line-strong);color:var(--text);resize:vertical}
+#toolWork .composer textarea::placeholder{font-size:14px;font-weight:400}
+#toolWork .composer output{max-height:170px;overflow:auto;background:var(--accent-soft);color:var(--accent)}
+#toolWork .composer small{font-size:15px;margin:12px 0 5px}
 #toolWork :is(.labShapes,.labWheel,.labNeck) svg{height:auto;stroke:none;stroke-width:1}
 #toolWork .labNeck svg{min-width:554px}
 #toolWork .labDegrees button{font-variant-numeric:normal}
@@ -14544,12 +14560,20 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
   function hearLesson(notes,step=.043){
     hushLesson();ensureAudio()
+    // Limit only the learning tools. Keep click, voice and backing buses independent.
+    const volume=notes.length===1 ? .32 : step>.1 ? .4 : .48/Math.sqrt(notes.length)
+    const mix=ctx.createWaveShaper()
+    mix.curve=Float32Array.from({length:1025},(_,i)=>.95*Math.tanh((i-512)/512))
+    mix.connect(ctx.destination)
+    let pending=notes.length
     notes.forEach((n,i)=>{
       const o=ctx.createOscillator(),g=ctx.createGain(),start=ctx.currentTime+.025+i*step
       o.type='triangle';o.frequency.value=Pitch.midiToFreq(n,settings.tuner.a4)
-      g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(step>.1?.24:.13,start+.013)
+      g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(volume,start+.013)
+      g.gain.exponentialRampToValueAtTime(volume*.55,start+.18)
       g.gain.exponentialRampToValueAtTime(.0001,start+1.6)
-      o.connect(g).connect(ctx.destination);o.start(start);o.stop(start+1.62)
+      o.onended=()=>{o.disconnect();g.disconnect();if(!--pending)mix.disconnect()}
+      o.connect(g).connect(mix);o.start(start);o.stop(start+1.62)
       lessonTones.push(o)
     })
   }
@@ -14780,18 +14804,62 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       if(!strings.length)result.append(board);const row=node2('div','','chips');result.append(row);notes.forEach((n,i)=>act(row,names[i],()=>hearLesson([48+n])))
     }draw()
   }
+  // Share the current progression between both calculators for this session.
+  const chordDraft={text:'',root:0,quality:0,bass:0,shift:0,fret:2,flats:false}
   function transposeTool(p,capo){
-    put(p,'<label>Chords<input id="chords2" placeholder="Enter chord symbols, separated by spaces"></label>')
-    const s=choose(p,capo?'Capo fret':'Semitones',Array.from({length:capo?12:25},(_,i)=>String(capo?i:i-12)),update)
-    s.value=capo?'2':'0'
-    const out=node2('output');p.append(out)
+    const draft=chordDraft,amount=capo?'fret':'shift'
+    const qualities=[...labTypes.map(t=>[chordTitle(t),t.sym]),['Power 5','5'],['Dominant 9','9'],['Major 9','maj9'],['Minor 9','m9'],['Minor major 7','mMaj7'],['Dominant 11','11'],['Dominant 13','13']]
+    const names=()=> (draft.flats?'C D♭ D E♭ E F G♭ G A♭ A B♭ B':'C C♯ D D♯ E F F♯ G G♯ A A♯ B').split(' ')
+    const box=node2('div','','composer');p.append(box)
+    const top=node2('div','','chordTop'),roots=node2('div','','chordRoots')
+    top.append(node2('span','Root note'))
+    const spelling=act(top,'',()=>{
+      draft.flats=!draft.flats
+      names().forEach((name,i)=>{bass.options[i+1].text=name})
+      bass.dispatchEvent(new Event('change',{bubbles:true}))
+      update()
+    })
+    spelling.setAttribute('aria-label','Switch between sharp and flat names')
+    roots.setAttribute('role','group');roots.setAttribute('aria-label','Root note')
+    names().forEach((n,i)=>act(roots,n,()=>{draft.root=i;update()}))
+    const pick=node2('div','','two chordChoices')
+    box.append(top,roots,pick)
+    const type=choose(pick,'Chord type',qualities.map(x=>x[0]),update)
+    const bass=choose(pick,'Bass note',['None',...names()],update)
+    type.selectedIndex=draft.quality;bass.selectedIndex=draft.bass
+    const actions=node2('div','','chordActions')
+    const chord=()=>names()[draft.root]+qualities[type.selectedIndex][1]+(bass.selectedIndex?'/'+names()[bass.selectedIndex-1]:'')
+    const add=act(actions,'',()=>{
+      input.value=input.value.trimEnd()+(input.value.trim()?' ':'')+chord()
+      update();input.scrollTop=input.scrollHeight;out.scrollTop=out.scrollHeight
+    },'go')
+    const undo=act(actions,'Remove last',()=>{
+      input.value=input.value.trimEnd().replace(/[^\s,|]+[\s,|]*$/,'').replace(/[\s,|]+$/,'')
+      update();input.scrollTop=input.scrollHeight;out.scrollTop=out.scrollHeight
+    })
+    const row=node2('div','','chordTop')
+    row.append(node2('label',capo?'Sounding chords':'Chords'));row.firstChild.htmlFor='chords2'
+    const clear=act(row,'Clear',()=>{if(confirm('Clear all chords from both tools?')){input.value='';update()}})
+    const input=node2('textarea')
+    input.id='chords2';input.rows=2;input.placeholder='Add a chord above or paste chords here';input.spellcheck=false
+    input.value=draft.text;input.oninput=update
+    box.append(actions,row,input)
+    const s=choose(box,capo?'Capo fret':'Semitones',Array.from({length:capo?12:25},(_,i)=>String(capo?i:i-12)),update)
+    s.value=String(draft[amount])
+    const out=node2('output')
+    box.append(node2('small',capo?'Play these shapes':'Transposed chords'),out)
     function update(){
+      draft.text=input.value;draft[amount]=+s.value;draft.quality=type.selectedIndex;draft.bass=bass.selectedIndex
+      const spell=names()
+      spelling.textContent=draft.flats?'♭ Flats ⇄':'♯ Sharps ⇄'
+      Array.from(roots.children).forEach((b,i)=>{b.textContent=spell[i];b.setAttribute('aria-pressed',String(i===draft.root))})
+      add.textContent='+ Add '+chord()
+      undo.disabled=clear.disabled=!draft.text.trim()
       const shift=+s.value*(capo?-1:1)
-      const change=(_,space,n,alt)=>space+note2('C D EF G A B'.indexOf(n)+shift+(alt?/[#♯]/.test(alt)?1:-1:0))
-      out.textContent=$('chords2').value.replace(/(^|[\s|/,])([A-G])([#b♭♯]?)/g,change)
+      const change=(_,space,n,alt)=>space+spell[('C D EF G A B'.indexOf(n)+shift+24+(alt?/[#♯]/.test(alt)?1:-1:0))%12]
+      out.textContent=draft.text.trim()?(shift%12?draft.text.replace(/(^|[\s|/,])([A-G])([#b♭♯]?)/g,change):draft.text):'—'
     }
-    $('chords2').oninput=update
-    p.append(node2('p',capo?'Enter the sounding chords. Play the shapes above with your capo on the selected fret.':'Enter chords in uppercase. Suffixes and slash bass notes are preserved.'))
+    update()
   }
   function pipe(p){
     const grid=node2('div','','chips'),out=node2('output')
