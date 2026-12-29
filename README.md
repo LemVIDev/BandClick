@@ -1,3 +1,3 @@
 # BandClick for Android
 
-[Download BandClick 2.0.0-rc5](https://raw.githubusercontent.com/LemVIDev/BandClick/android-downloads/BandClick.apk) · [Release notes](https://github.com/LemVIDev/BandClick/releases/tag/v2.0.0-rc5)
+[Download BandClick 2.0.0-rc6](https://raw.githubusercontent.com/LemVIDev/BandClick/android-downloads/BandClick.apk) · [Release notes](https://github.com/LemVIDev/BandClick/releases/tag/v2.0.0-rc6)
