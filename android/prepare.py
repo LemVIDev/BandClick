@@ -1,0 +1,49 @@
+"""Generate Android assets from the web client and the verified, public RC6 baseline."""
+import hashlib
+import re
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+assets = here / "app/src/main/assets"
+assets.mkdir(parents=True, exist_ok=True)
+url = "https://raw.githubusercontent.com/LemVIDev/BandClick/a3a2d9b4d21e2ca5fc782a1f0043f488a33affba/BandClick.apk"
+digest = "98739b4e717a20392273f8af3769d8c668e862160f270c9afdfb5c755fe521a7"
+baseline = Path(sys.argv[1]) if len(sys.argv)>1 else here/"build/RC6.apk"
+if not baseline.exists() and len(sys.argv)==1:
+    baseline.parent.mkdir(exist_ok=True)
+    with urllib.request.urlopen(url,timeout=90) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest()!=digest:
+        sys.exit("Unexpected RC6 download")
+    baseline.write_bytes(data)
+if hashlib.sha256(baseline.read_bytes()).hexdigest()!=digest:
+    sys.exit("Wrong baseline APK. Supply the original signed RC6.")
+with zipfile.ZipFile(baseline) as z:
+    old = z.read("assets/index.html").decode()
+    for name in z.namelist():
+        if name.startswith("assets/ocr/"):
+            z.extract(name, assets.parent)
+page = (here.parent/"index.html").read_text()
+def replace_once(src,dst):
+    global page
+    if page.count(src)!=1:
+        sys.exit("Review Android template marker: "+src[:70])
+    page = page.replace(src,dst)
+replace_once("const androidBuild = false;", "const androidBuild = true;")
+replace_once("const BC_CONFIG=null;",re.search(r"const BC_CONFIG=\{.*?\};",old)[0])
+replace_once(re.search(r'<p class="note"><a href="https://raw.githubuser[^\n]+?</a></p>(?=<button id="tourAgain")',page)[0],"")
+# Android ships smaller posters and offline audio/video copies.
+items = re.findall(r"\{poster:'[^']+',clip:'[^']+'\}",old)
+if len(items)!=3:
+    sys.exit("Missing offline media")
+for name,item in zip(["Host","Click-Track","Import"],items):
+    replace_once(re.search(r"\{poster:'[^']+',name:'"+name+r"'\}",page)[0],item)
+start = "        const ext=video.canPlayType("
+end = "      }\n      video.controls=true"
+replace_once(page[page.index(start):page.index(end,page.index(start))],
+             old[old.index("        const name=['Host','Click-Track','Import'][i]"):old.index(end,old.index(start))])
+(assets/"index.html").write_text(page)
+print("Prepared Android client with offline tutorials and OCR.")

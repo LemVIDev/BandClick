@@ -1,1 +1,14 @@
 node_modules/
+android/app/src/main/assets/
+android/.gradle/
+android/local.properties
+**/build/
+*.apk
+*.p12
+*.keystore
+*.jks
+*.lineage
+*.pem
+owner-only/
+signing-password.txt
+.env*

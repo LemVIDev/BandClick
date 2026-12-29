@@ -1,0 +1,60 @@
+name: BandClick Android
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign a reviewed release candidate on main
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: python3 android/prepare.py
+      - run: gradle -p android :app:assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: android/app/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    if: inputs.sign && github.ref == 'refs/heads/main'
+    needs: build
+    environment: android-release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned
+      - name: Sign and check update certificates
+        env:
+          BANDCLICK_KEYS_B64: ${{ secrets.BANDCLICK_KEYS_B64 }}
+          BANDCLICK_PASSWORD: ${{ secrets.BANDCLICK_PASSWORD }}
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          bash android/sign-release.sh unsigned/*-unsigned.apk BandClick.apk
+          sha256sum BandClick.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed
+          path: |
+            BandClick.apk
+            SHA256SUMS.txt
+          retention-days: 7
