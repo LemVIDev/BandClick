@@ -21,7 +21,46 @@ for (const variant of ['', '-simd', '-relaxedsimd']) {
   scanner.set(name, 'tesseract.js-core/' + name);
 }
 
+// Tutorials are fetched only when playback starts. Support seeking in mobile players.
+function serveTutorial(req, res) {
+  const match = /^\/tutorials\/(Host|Click-Track|Import)\.(mp4|webm)$/.exec(req.url.split('?')[0]);
+  if (!match || !['GET', 'HEAD'].includes(req.method)) {
+    res.writeHead(404);
+    return res.end();
+  }
+  const file = path.join(__dirname, 'tutorials', match[1] + '.' + match[2]);
+  fs.stat(file, (err, stat) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    const size = stat.size;
+    let start = 0, end = size - 1;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      if (!range[1]) start = Math.max(0, size - Number(range[2]));
+      else {
+        start = Number(range[1]);
+        if (range[2]) end = Math.min(end, Number(range[2]));
+      }
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+        return res.end();
+      }
+      res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+      res.statusCode = 206;
+    }
+    res.setHeader('Content-Type', 'video/' + match[2]);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Content-Length', end - start + 1);
+    if (req.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(file, { start, end });
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  });
+}
+
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/tutorials/')) return serveTutorial(req, res);
   if (req.url === '/api/song-finder') return findSong(req, res);
   if (req.url === '/health') { res.writeHead(200); return res.end('ok'); }
   if (req.url.startsWith('/ocr/')) {
