@@ -854,7 +854,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
       <div id="tStatus" class="tstatus idle">Tuner</div>
       <div id="tReadout" class="treadout">&nbsp;</div>
     </div>
-    <button id="tToggle" class="big go" type="button">Turn on the tuner</button>
+    <button id="tToggle" class="big go" type="button">Start tuning</button>
     <p id="tMsg" class="note center" role="status"></p>
 
     <h3>Tuning</h3>
@@ -862,7 +862,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
       <label>Instrument
         <select id="tMode">
           <option value="chromatic">Chromatic (any note)</option>
-          <option value="guitar">Guitar, standard</option>
+          <option value="guitar">Acoustic guitar · Standard</option><option value="electric">Electric guitar · Standard</option><option value="five">Bass · 5 strings</option><option value="lowg">Ukulele · Low G</option><option value="baritone">Ukulele · Baritone</option>
           <option value="dropd">Guitar, drop D</option>
           <option value="dadgad">Guitar, DADGAD</option>
           <option value="bass">Bass, 4-string</option>
@@ -923,7 +923,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
       </div>
       <dialog id="scanBox" aria-label="Scan session QR code">
         <video id="video" playsinline muted></video>
-        <canvas id="scanCanvas" class="hide"></canvas>
+        <div id="opening" role="status">Opening camera…</div><canvas id="scanCanvas" class="hide"></canvas>
         <div class="aim"></div><div class="scanhead"><strong>Align the QR code in the frame</strong><button id="scanCancel" aria-label="Close camera">✕</button></div>
         <div class="scanfoot"><button id="typeCode">Enter code manually</button></div>
       </dialog>
@@ -951,7 +951,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
         <p class="note flush">Start at 0 ms with automatic timing. If this phone still sounds late, move right. Move left if it sounds early.</p>
       </div>
     </div>
-    <p class="note"><a href="https://github.com/LemVIDev/BandClick/releases/tag/v2.0.0-rc4" target="_blank" rel="noopener">Download BandClick 2.0 RC4 for Android ↗</a></p><button id="tourAgain" class="wide">App tutorial</button>
+    <p class="note"><a href="https://raw.githubusercontent.com/LemVIDev/BandClick/d0f7cea321a74d5ca2a2b6c6197847838bb18356/BandClick.apk" target="_blank" rel="noopener">Download Android 2.0 RC5 ↗</a></p><button id="tourAgain" class="wide">App tutorial</button>
     <div id="syncInfo" class="note"></div>
   </section>
 </main>
@@ -11983,7 +11983,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     nativeControl(o.preview?'stopped':'playing')
     timer = setInterval(schedule, 25);
     schedule();
-    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => (wakeLock = l)).catch(() => {}); } catch (e) {}
+    try { if (settings.awake!==false && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => (wakeLock = l)).catch(() => {}); } catch (e) {}
     $('voiceTest').disabled = true;
     setPlayingUI(true);
     prepareStage();
@@ -13177,7 +13177,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   /* ---------------- tuner ---------------- */
   const TUNINGS = {
-    chromatic: { fmin: 60 },
+    chromatic: { fmin: 28 }, electric:{fmin:60,strings:[40,45,50,55,59,64]},
+    five:{fmin:26,strings:[23,28,33,38,43]},lowg:{fmin:60,strings:[55,60,64,69]},baritone:{fmin:60,strings:[50,55,59,64]},
     guitar: { fmin: 60, strings: [40, 45, 50, 55, 59, 64] },
     dropd: { fmin: 60, strings: [38, 45, 50, 55, 59, 64] },
     dadgad: { fmin: 60, strings: [38, 45, 50, 55, 57, 62] },
@@ -13203,10 +13204,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
   const fmtCents = (c) => `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(Math.round(c))}`;
-  function renderStrings() {
+  function renderStrings() { tn.lock=null;
     const t = TUNINGS[settings.tuner.mode], box = $('tStrings');
     box.innerHTML = '';
     $('tStrings').classList.toggle('hide', !t.strings); $('tStringsNote').classList.toggle('hide', !t.strings);
+    if($('head5'))drawHead5(t.strings)
     if (!t.strings) return;
     t.strings.forEach((m, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.midi = m;
@@ -13219,12 +13221,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
   function highlightString(midi) {
+    document.querySelectorAll('#head5 [data-pitch]').forEach(e=>e.classList.toggle('lit',+e.dataset.pitch===(tn.lock??midi)));
     [...$('tStrings').children].forEach((b) => b.classList.toggle('on', +b.dataset.midi === midi));
   }
   function showReading(d, signal) {
     const card = $('tunerCard');
     card.classList.toggle('sig', !!signal);
     $('tTop').textContent = d.name; $('tFlat').textContent = d.flat; $('tSharp').textContent = d.sharp;
+    if($('digit5')){$('digit5').textContent=signal?d.name:'—';$('mark5').style.left=(50+(signal?Math.max(-49,Math.min(49,d.cents)):0))+'%'}
     const c = d.cents, inTune = signal && Math.abs(c) <= 5;
     card.classList.toggle('intune', inTune);
     tn.goal = signal ? (Math.max(-50, Math.min(50, c)) / 50) * 60 : 0;
@@ -13253,7 +13257,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       tn.hist.push(r.freq); if (tn.hist.length > 5) tn.hist.shift();
       const sorted = tn.hist.slice().sort((a, b) => a - b), f = sorted[sorted.length >> 1];
       tn.lastSignal = ts;
-      showReading(Pitch.describe(f, settings.tuner.a4, mode.strings), true);
+      showReading(Pitch.describe(f, settings.tuner.a4, tn.lock?[tn.lock]:mode.strings), true);
     } else if (ts - tn.lastSignal > 700) {
       tn.hist = [];
       if ($('tunerCard').classList.contains('sig')) showReading(Pitch.describe(Pitch.midiToFreq(45, settings.tuner.a4), settings.tuner.a4, mode.strings), false);
@@ -13274,7 +13278,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     tn.buf = new Float32Array(tn.an.fftSize);
     tn.src.connect(tn.an);                     // listen only; never connected to the speaker
     tn.on = true; tn.hist = []; tn.lastSignal = 0;
-    $('tToggle').textContent = 'Turn off the tuner'; $('tToggle').className = 'big stop';
+    $('tToggle').textContent = 'Stop tuning'; $('tToggle').className = 'big stop';
     $('tunerCard').classList.add('on');
     showReading(Pitch.describe(Pitch.midiToFreq(45, settings.tuner.a4), settings.tuner.a4), false);
     cancelAnimationFrame(tn.raf); tn.raf = requestAnimationFrame(tunerFrame);
@@ -13286,7 +13290,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     try { if (tn.stream) tn.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
     tn.stream = tn.src = tn.an = null;
     cancelAnimationFrame(tn.raf);
-    $('tToggle').textContent = 'Turn on the tuner'; $('tToggle').className = 'big go';
+    $('tToggle').textContent = 'Start tuning'; $('tToggle').className = 'big go';
     $('tunerCard').classList.remove('on', 'intune', 'sig');
     tn.goal = 0; tn.angle = 0; $('tNeedle').setAttribute('transform', `rotate(0 ${PIV.x} ${PIV.y})`);
     $('tStatus').textContent = 'Tuner'; $('tStatus').className = 'tstatus idle'; $('tReadout').textContent = ' ';
@@ -13620,11 +13624,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     stopScan();ensureAudio();msg('')
     const token=++cameraEpoch
     const v=$('video')
-    $('scanBox').showModal()
+    v.style.opacity='0';v.muted=true;v.controls=false
+    $('opening').hidden=false;$('scanBox').showModal()
     try{
       const fresh=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
       if(cameraEpoch!==token){fresh.getTracks().forEach(t=>t.stop());return}
       stream=fresh;v.srcObject=fresh;await v.play()
+      const reveal=()=>{if(cameraEpoch===token){v.style.opacity='1';$('opening').hidden=true}}
+      if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(reveal)
+      else if(v.readyState>=2)reveal()
+      else v.onloadeddata=reveal
       if(cameraEpoch!==token)return
     }catch{if(cameraEpoch===token){stopScan();msg('Allow camera access or enter the code manually.')}return}
     const c = $('scanCanvas'); const g = c.getContext('2d', { willReadFrequently: true });
@@ -14632,16 +14641,17 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     const box=node2('div','','labNeck')
     const h=36*strings.length+44
     let svg='<svg viewBox="0 0 554 '+h+'" aria-label="Strings and frets 0 to 12" xmlns="http://www.w3.org/2000/svg">'
+    svg+='<rect class="wood5" x="70" y="26" width="480" height="'+(h-60)+'" fill="#57392a" opacity=".46"/>'
     const text=(x,y,t,color='currentColor')=>'<text text-anchor="middle" x="'+x+'" y="'+y+'" fill="'+color+'">'+t+'</text>'
     for(let f=0;f<=12;f++){
       const x=70+40*f
-      svg+='<path d="M'+x+' 36V'+(h-44)+'" stroke="'+(f?'#54574d':'#ddd')+'" stroke-width="'+(f?1:4)+'"/>'
+      svg+='<path d="M'+x+' 36V'+(h-44)+'" stroke="'+(f?'#c7bab0':'#ddd')+'" stroke-width="'+(f?1:4)+'"/>'
       if(f)svg+=text(x-20,15,f)
-      if([3,5,7,9,12].includes(f))svg+=text(x-20,h-9,f===12?'••':'•','#92968a')
+      if([3,5,7,9,12].includes(f))svg+=text(x-20,h/2,f===12?'••':'•','#92968a')
     }
     strings.slice().reverse().forEach((m,i)=>{
       const y=36+36*i
-      svg+=text(11,y+5,note2(m))+'<path stroke="#85877c" stroke-width="'+(.7+i*.25)+'" d="M70 '+y+'H550"/>'
+      svg+=text(11,y+5,note2(m))+'<path stroke="#e2d1b9" stroke-width="'+(.7+i*.25)+'" d="M70 '+y+'H550"/>'
       for(let f=0;f<=12;f++){
         const midi=m+f,pc=midi%12,idx=pcs.indexOf(pc)
         if(idx<0)continue
@@ -14730,6 +14740,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
           'This chord shares two notes with the tonic.',
           minor?'The seventh chord sits a whole step below the tonic.':'The diminished triad creates tension that resolves to the tonic.'
         ][i]))
+        board5(detail,root,t.ivs)
         act(detail,'View '+chords[d]+' shapes →',()=>{Object.assign(labState,{instrument:0,root,type:qualities[d],fromWheel:true,degree:i});openTool(2)})
       }
       order.forEach((d,i)=>{
@@ -14758,7 +14769,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   put(toolTab,'<div id="toolMenu"><h2>Music tools</h2><input type="search" id="toolSearch" placeholder="Find a tool" aria-label="Find a tool"><p class="note">Choose a tool to practice offline.</p><div id="toolTiles" class="toolgrid"></div></div><button id="toolReturn" hidden>‹ All tools</button><div id="toolWork" hidden></div>')
   const noteNames='C C♯ D E♭ E F F♯ G A♭ A B♭ B'.split(' ')
   const note2=n=>noteNames[(n%12+12)%12]
-  const instruments={'Guitar':[40,45,50,55,59,64],Bass:[28,33,38,43],Ukulele:[67,60,64,69],Piano:[]}
+  const instruments={'Guitar':[40,45,50,55,59,64],Bass:[28,33,38,43],Ukulele:[67,60,64,69],Piano:[],'5-string bass':[23,28,33,38,43],'Low G ukulele':[55,60,64,69],'Baritone ukulele':[50,55,59,64]}
   const scaleTypes={Major:[0,2,4,5,7,9,11],'Natural minor':[0,2,3,5,7,8,10],'Major pentatonic':[0,2,4,7,9],'Minor pentatonic':[0,3,5,7,10],Blues:[0,3,5,6,7,10],Dorian:[0,2,3,5,7,9,10],Lydian:[0,2,4,6,7,9,11],Phrygian:[0,1,3,5,7,8,10],Locrian:[0,1,3,5,6,8,10],Mixolydian:[0,2,4,5,7,9,10]}
   function choose(parent,title,items,cb){
     const l=node2('label',title),s=node2('select');s.setAttribute('aria-label',title)
@@ -14938,7 +14949,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
   // Share the current progression between both calculators for this session.
   const chordDraft={text:'',root:0,quality:0,bass:0,shift:0,fret:2,flats:false}
-  function transposeTool(p,capo){
+  function transposeTool(p,capo,easy=false){
     const draft=chordDraft,amount=capo?'fret':'shift'
     const qualities=[...labTypes.map(t=>[chordTitle(t),t.sym]),['Power 5','5'],['Dominant 9','9'],['Major 9','maj9'],['Minor 9','m9'],['Minor major 7','mMaj7'],['Dominant 11','11'],['Dominant 13','13']]
     const names=()=> (draft.flats?'C D♭ D E♭ E F G♭ G A♭ A B♭ B':'C C♯ D D♯ E F F♯ G G♯ A A♯ B').split(' ')
@@ -14971,15 +14982,32 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     })
     const row=node2('div','','chordTop')
     row.append(node2('label',capo?'Sounding chords':'Chords'));row.firstChild.htmlFor='chords2'
-    const clear=act(row,'Clear',()=>{if(confirm('Clear all chords from both tools?')){input.value='';update()}})
+    const clear=act(row,'Clear',()=>{if(confirm('Clear all chords from all converter tabs?')){input.value='';update()}})
     const input=node2('textarea')
     input.id='chords2';input.rows=2;input.placeholder='Add a chord above or paste chords here';input.spellcheck=false
     input.value=draft.text;input.oninput=update
-    box.append(actions,row,input)
+    if(capo){
+      const addPanel=node2('details')
+      addPanel.open=!draft.text
+      addPanel.append(node2('summary','Add chords'),top,roots,pick,actions)
+      box.append(addPanel)
+    }else box.append(actions)
+    box.append(row,input)
     const s=choose(box,capo?'Capo fret':'Semitones',Array.from({length:capo?12:25},(_,i)=>String(capo?i:i-12)),update)
     s.value=String(draft[amount])
     const out=node2('output')
     box.append(node2('small',capo?'Play these shapes':'Transposed chords'),out)
+    const more=group5(box,'more5')
+    const visual=node2('div','','visual5');out.previousSibling.before(visual)
+    const chips=group5(box,'chips converted5')
+    if(capo)s.parentElement.hidden=true
+    if(!capo){
+      const pair=group5(box,'two');box.prepend(pair)
+      const from=choose(pair,'Original key',names(),byKey),to=choose(pair,'Target key',names(),byKey)
+      function byKey(){s.value=String(to.selectedIndex-from.selectedIndex);s.dispatchEvent(new Event('change'))}
+      s.onchange=()=>{to.selectedIndex=(from.selectedIndex+12+Number(s.value))%12;update()}
+      to.selectedIndex=(12+Number(s.value))%12
+    }
     function update(){
       draft.text=input.value;draft[amount]=+s.value;draft.quality=type.selectedIndex;draft.bass=bass.selectedIndex
       const spell=names()
@@ -14990,6 +15018,34 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       const shift=+s.value*(capo?-1:1)
       const change=(_,space,n,alt)=>space+spell[('C D EF G A B'.indexOf(n)+shift+24+(alt?/[#♯]/.test(alt)?1:-1:0))%12]
       out.textContent=draft.text.trim()?(shift%12?draft.text.replace(/(^|[\s|/,])([A-G])([#b♭♯]?)/g,change):draft.text):'—'
+      more.replaceChildren();visual.replaceChildren();chips.replaceChildren()
+      if(!easy&&draft.text.trim()){
+        for(const c of out.textContent.split(/[\s,|]+/).filter(Boolean))chips.append(node2('b',c))
+      }
+      out.after(chips);out.hidden=true
+      if(easy){
+        out.hidden=out.previousSibling.hidden=true
+        if(!draft.text.trim())return
+        const rows=Array.from({length:12},(_,f)=>{
+          const text=draft.text.replace(/(^|[\s|/,])([A-G])([#b♭♯]?)/g,(_,space,n,a)=>space+spell[('C D EF G A B'.indexOf(n)+24-f+(a?/[#♯]/.test(a)?1:-1:0))%12])
+          return {f,text,cost:text.trim().split(/[\s|,]+/).filter(x=>!/^([ADE](m|7|m7|sus4)?|[CG](7|maj7)?)$/.test(x)).length}
+        }).sort((a,b)=>a.cost-b.cost||a.f-b.f)
+        more.append(node2('h3','Recommended positions'))
+        for(const {f,text,cost} of rows.slice(0,3)){
+          const card=group5(more)
+          card.append(node2('strong',f?'Capo '+f:'No capo'),node2('p',text),node2('small',cost+' shapes outside common open chords'))
+          act(card,'Use this position',()=>{draft.fret=f;p.previousElementSibling.children[1].click()},'wide')
+        }
+        return
+      }
+      if(capo){
+        step5(visual,'Fret @',+s.value,0,11,v=>{s.value=String(v);update()})
+        capoBoard5(visual,+s.value)
+      }
+      if(draft.text.trim()){
+        act(more,'Copy',async()=>{try{await navigator.clipboard.writeText(out.textContent);toast2('Copied')}catch{out.hidden=false;toast2('Select the result to copy manually.')}})
+        diagram5(more,out.textContent)
+      }
     }
     update()
   }
@@ -15031,9 +15087,23 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
   function detector(p){
     put(p,'<p>Analyze the first minute of your own recording or listen for 12 seconds. Audio stays on this device.</p><input type="file" accept="audio/*" id="measureAudio"><button id="measureMic" class="wide">Listen with microphone</button><output id="reading" role="status"></output>')
-    let mic,t,closed=false
+    let mic,t,closed=false,frame
+    const live=group5(p,'listen5')
+    p.querySelector('p').before(live)
+    live.innerHTML='<svg viewBox="0 0 80 80" width="74" height="74" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><rect x="30" y="8" width="20" height="43" rx="10"/><path d="M19 38a21 21 0 0 0 42 0M40 60v10m-11 0h22"/></svg>'
+    const intro=p.querySelector('p')
+    intro.className='introListen5';intro.innerHTML='<strong>Ready to listen</strong>Play music near your microphone or import a recording up to 45 MB. Audio stays on this device.'
+    $('measureAudio').hidden=true
+    const upload=act(p,'↑  Import audio file',()=>$('measureAudio').click(),'wide')
+    const micButton=$('measureMic')
+    function listening(on){upload.hidden=micButton.hidden=intro.hidden=on}
+    p.append($('reading'))
+    $('measureMic').className='wide go'
+    $('measureMic').textContent='Start listening'
+    const stop=act(p,'Stop listening',()=>{},'wide')
+    stop.hidden=true
     const out=$('reading')
-    cancelAnalysis=()=>{closed=true;clearTimeout(t);mic?.getTracks().forEach(x=>x.stop())}
+    cancelAnalysis=()=>{closed=true;cancelAnimationFrame(frame);clearTimeout(t);mic?.getTracks().forEach(x=>x.stop())}
     async function analyze(blob){
       try{
         if(blob.size>45*1024*1024)throw Error()
@@ -15041,9 +15111,8 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
         const b=await ctx.decodeAudioData(await blob.arrayBuffer())
         if(closed)return
         const r=analyzePCM(b.getChannelData(0),b.sampleRate)
-        out.textContent=(r.bpm?r.bpm+' BPM · '+(r.strong?'strong pulse':'uncertain pulse'):'Pulse unclear')+'\n'+(r.key?r.key+' · '+(r.clear?'likely':'uncertain'):'Key unclear')+'\nEstimates only. Check by ear.'
-        if(r.bpm)act(out,'Use in metronome',()=>{metroSet({bpm:r.bpm});setMode('metro');q('[data-tab=play]').click()})
-      }catch{out.textContent='Try a shorter audio file under 45 MB.'}
+        live.hidden=true;listening(true);results5(out,r)
+      }catch{if(closed)return;listening(false);out.textContent='Try a shorter audio file under 45 MB.'}
     }
     $('measureAudio').onchange=e=>{if(e.target.files[0])analyze(e.target.files[0])}
     $('measureMic').onclick=async()=>{
@@ -15053,13 +15122,19 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
         if(closed)return cancelAnalysis()
         const rec=new MediaRecorder(mic),chunks=[]
         rec.ondataavailable=e=>chunks.push(e.data)
-        rec.onstop=()=>{mic.getTracks().forEach(x=>x.stop());if(!closed){$('measureMic').disabled=false;analyze(new Blob(chunks,{type:rec.mimeType}))}}
-        rec.start();out.textContent='Listening for 12 seconds…';t=setTimeout(()=>rec.stop(),12000)
-      }catch{mic?.getTracks().forEach(x=>x.stop());out.textContent='Allow microphone access or choose a recording.';$('measureMic').disabled=false}
+        rec.onstop=()=>{cancelAnimationFrame(frame);stop.hidden=true;clearTimeout(t);mic.getTracks().forEach(x=>x.stop());if(!closed){$('measureMic').disabled=false;analyze(new Blob(chunks,{type:rec.mimeType}))}}
+        rec.start();listening(true);stop.classList.add("go");stop.hidden=false;stop.onclick=()=>{if(rec.state==='recording')rec.stop()}
+        const an=ctx.createAnalyser();mic&&ctx.createMediaStreamSource(mic).connect(an)
+        const buf=new Uint8Array(64)
+        live.hidden=false;live.replaceChildren()
+        const bars=Array.from({length:32},()=>{const b=node2('i');live.append(b);return b})
+        function animate(){an.getByteFrequencyData(buf);bars.forEach((b,i)=>b.style.height=(4+buf[i*2]/2)+'px');frame=requestAnimationFrame(animate)}
+        animate();p.append(stop);out.textContent='Listening for 12 seconds…';t=setTimeout(()=>rec.stop(),12000)
+      }catch{if(closed)return;listening(false);mic?.getTracks().forEach(x=>x.stop());out.textContent='Allow microphone access or choose a recording.';$('measureMic').disabled=false}
     }
   }
   function toolsHome(){
-    stopPractice();stopPractice=()=>{};hushLesson();cancelAnalysis();stopTuner()
+    toolsHome.cleanup?.();stopPractice();stopPractice=()=>{};hushLesson();cancelAnalysis();stopTuner()
     $('toolWork').hidden=$('toolReturn').hidden=true;$('toolMenu').hidden=false
     toolTab.append(originalTuner);originalTuner.hidden=true
   }
@@ -15068,12 +15143,12 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     ['Tuner','♮',p=>{p.append(originalTuner);originalTuner.hidden=false}],
     ['BPM & key detector','≈',detector],
     ['Chord library','♯',p=>theory(p,false)],['Scale library','↗',p=>theory(p,true)],
-    ['Transposer','⇅',p=>transposeTool(p,false)],['Capo calculator','Ⅱ',p=>transposeTool(p,true)],
-    ['Pitch pipe','♪',pipe],['Circle of fifths','◯',circleLesson]]
+    ['Chord Converter','⇄',converter5],['Ear Training','♫',ear5],
+    ['Progression Builder','▥',builder5],['Circle of fifths','◯',circleLesson]]
   function openTool(i){
     toolsHome();$('toolMenu').hidden=true;$('toolReturn').hidden=$('toolWork').hidden=false
     const pane=$('toolWork');pane.replaceChildren(node2('h2',utilities[i][0]));pane.className=i?'suite':''
-    utilities[i][2](pane);window.scrollTo(0,0)
+    utilities[i][2](pane);help5(pane,i);window.scrollTo(0,0)
   }
   utilities.forEach(([label,icon],i)=>{const b=act($('toolTiles'),label,()=>openTool(i));b.prepend(node2('b',icon))})
   $('toolSearch').oninput=e=>[...$('toolTiles').children].forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase()))
@@ -15476,216 +15551,418 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
 
   renderSongSelect(); setPlayingUI(false); setStatus(); showReady();
-  // The tour uses the real controls. Stage and Community use silent, offline sample data.
-  const tour = $('coach'), card = $('coachCard'), spot = $('spot');
-
-  const lessons = [];
-  function chapter(name,view,items) {
-    for (const [target,title,body] of items) lessons.push({name,view,target,title,body});
+  // Shared RC5 controls
+  function group5(p,cls='box5',title){
+    if(title)p.append(node2('h3',title))
+    const el=node2('div','',cls);p.append(el);return el
   }
-  chapter('Play','play',[
-    ['#tabs','Find your way around','Play a click, organize Songs, explore Tools or connect your Band. Tap Topics at any time to jump to a feature.'],
-    ['#modeSwitch','Choose how to practice','Songs follows a saved arrangement. Metronome repeats a steady beat at the tempo you choose.'],
-    ['#songsTop','Choose a song','Tap the title to open your saved songs. Check the BPM and time signature before you start.'],
-    ['#loopButton','Repeat one part','Turn on the loop to practice the current part again and again. Turn it off to continue through the song.'],
-    ['#songOpts','Give everyone a count-in','Pick none, one bar or two. In 4/4 the two-bar option cues “1 … 2 … 1, 2, 3, go” before the first bar.'],
-    ['#sectionList .sec','Start from a part','Tap a part to begin there. Try starting at the chorus when you only need to rehearse that section.'],
-    ['#playBtn','Start the click','Start opens Stage. Your phone plays the click and shows the beat. This tour will show a silent example.']
-  ]);
-  chapter('Stage','stage',[
-    ['#stDots','Follow the beat','The numbered tiles light up in time. The large part name, remaining bars and upcoming part help you anticipate changes.'],
-    ['#stParts','Jump through the song','Tap a segment to jump to that part. Use the loop icon to repeat your current part. Band members follow the host.'],
-    ['#stControls','Control playback','Use the arrows to change parts and Stop to end playback. In metronome mode the minus and plus buttons adjust tempo.'],
-    ['#stClose','Keep playing while you browse','Tap BandClick to minimize Stage without stopping the click. Tap Stage on the Play screen to return.']
-  ]);
-  chapter('Metronome','metro',[
-    ['#metroTop','Set your tempo','Choose Metronome on Play. Enter a BPM, move the slider or use minus and plus for smaller changes.'],
-    ['#metroTap','Match the drummer','Tap several times with the beat. BandClick uses the spacing between taps to estimate your BPM.'],
-    ['#metroBeats','Set the meter','Choose beats per bar and note value. Set a count-in below if you want time to prepare.'],
-    ['#metroSub + button','Hear smaller beats','Select eighths, triplets or sixteenths for more clicks. Turn on Accent beat 1 to hear where each bar starts.']
-  ]);
-  chapter('My Songs','songs',[
-    ['.songNav','Your song library','My Songs holds arrangements on this phone. Editor changes the selected song. Community is the online library.'],
-    ['.songTools','Create or find a song','Tap + for a new arrangement. The magnifying glass opens Song finder, including offline screenshot import.'],
-    ['#mySongs input','Find a saved song','Search by name or use the sort menu below to reorder your library.'],
-    ['.localRow','Preview and edit','Tap the artwork to preview two bars. Tap the title to expand its actions, then choose Edit to change the arrangement.'],
-    ['.localCommands:not([hidden])','Manage a song','Rename it, duplicate it to try a new version, publish a copy online or delete it from this device.']
-  ]);
-  chapter('Song finder','finder',[
-    ['#lookup','Look up a recording','Enter the song title and artist, then tap Find song. Online results can vary by version. Check the timing before saving.'],
-    ['#scanImage','Import a screenshot offline','Pick a clear image with BPM, meter and bar counts. Check the results, add a title and tap Add to songs.'],
-    ['.finder-timing','Enter timing by hand','Enter the BPM, beats per bar and note value. For 6/8, enter 6 beats and choose 8 as the note value.'],
-    ['#finderParts','Build from a list','Choose the part format and follow the example below the box. Enter one part per line, then tap Save as new song.']
-  ]);
-  chapter('Editor','editor',[
-    ['.editHeading','Select an arrangement','Tap the song name to switch songs. The three dots open song options including rename, duplicate and delete.'],
-    ['.tempoSteps','Adjust by one BPM','Tap − or + for an exact tempo. Drag the slider for larger changes, then save your song.'],
-    ['.tempoLine','Edit the tempo','Type the BPM, drag the scale or tap along. Tap the time signature to edit the meter.'],
-    ['.rhythm','Shape the rhythm','Open Rhythm for beats per bar, note value, subdivisions and accents. Use 2 for loud, 1 for normal and 0 for silent. In 4/4 try 2111.'],
-    ['.partsHeading','Add a part','Tap + beside Parts to add a section. The total updates as you change the number of bars.'],
-    ['.barStrip','Navigate the timeline','Each color represents a part. Tap a segment to jump to its row and edit the name.'],
-    ['.partLine','Change the arrangement','Edit the name and bar count. Drag the handle to reorder, or tap it for Move up, Move down and Remove.'],
-    ['.savebar','Save or discard','Save song keeps your edits on this phone. Discard restores the last saved arrangement. Publishing is a separate step.']
-  ]);
-  chapter('Community','songs',[
-    ['.songNav button:last-child','Open Community','This section needs internet during normal use. The tour uses a sample and never publishes your songs.']
-  ]);
-  chapter('Community','community',[
-    ['.lib-tools','Search and make setlists','Find songs by title, artist or creator. Tap the list icon to browse or create setlists. Choose whether a new setlist is public or private.'],
-    ['.lib-nav','Browse the library','Switch between all songs, trending tracks, favorites and your uploads. Use the sort menu to change the order.'],
-    ['.lib-top','Preview a song','Tap the artwork for two bars. Check tempo, meter and length. Tap the creator’s name to see their other songs.'],
-    ['.lib-foot','Keep a copy','Arrangement shows the parts. Save copy adds an editable song to this phone for offline use. The heart adds a favorite.'],
-    ['.lib-top .lib-round','Share and manage','Open the three dots to copy a link, rate, report or add to a setlist. On your uploads you can update the arrangement or unpublish it.'],
-    ['.lib-head','Publish and set your name','Publish lets you share a saved arrangement publicly or by link. Use the profile icon to set your display name. Clearing app data can remove guest access to your uploads.']
-  ]);
-  chapter('Tuner','tuner',[
-    ['#tToggle','Tune with your microphone','Turn on the tuner and allow microphone access. Play one string at a time. Tap again to turn it off.'],
-    ['#tStatus','Read the needle','Left means flat, right means sharp. Adjust the instrument until the needle stays near the center.'],
-    ['#tMode + button','Choose an instrument','Use chromatic for any note or select an instrument. When strings appear, tap one to hear its reference pitch.'],
-    ['.refstep','Match a reference pitch','A4 defaults to 440 Hz. Use minus or plus if your band tunes to a different reference.']
-  ]);
-  chapter('Band sessions','band',[
-    ['.bandTabs','Choose a connection','Local uses a hotspot or Wi-Fi without internet. Online connects over the internet and lets web players join too.'],
-    ['#localBind','Set up a hotspot','Connect everyone to one hotspot. Stay connected without internet. Tap Refresh and check the address.'],
-    ['#hostActions','Host a local session','Tap Host local session. Share the QR or the address and six digits with your band. Use a trusted network and keep the app open.'],
-    ['#scanBtn','Join with a camera','On another Android phone, open Band → Local and scan the host’s QR. Allow camera access when prompted.'],
-    ['#joinIP','Join manually','Type the host address exactly, including dots. Enter the six-digit code and tap Join. The host chooses a song on Play and taps Start.'],
-    ['#status','Check who is connected','The top badge shows your session status. Tap it to return to Band. Leave session disconnects you. If the host leaves, the session ends for everyone.']
-  ]);
-  chapter('Band sessions','online',[
-    ['#onlineTab','Play from different networks','Choose Online on every device. The host needs internet and the server may take a moment to wake up.'],
-    ['#codeInput','Join an online session','Scan the online QR or enter the four letters and tap Join. Wait for the host to start. You only receive the song being played.']
-  ]);
-  chapter('Device settings','band',[
-    ['#soundSel + button','Personalize your click','Enable or mute the click and choose Click, Woodblock or Beep. These settings only affect your phone.'],
-    ['#flashChk','Add visual and vibration cues','Flash marks the first beat of each bar. Choose vibration for a pulse on supported devices.'],
-    ['#voiceTest','Hear the next part','Choose a count-in voice, enable the spoken countdown and tap Test voice. Custom names appear on Stage and use the “Next part” cue.'],
-    ['#latency','Line up the speakers','Start with automatic timing and 0 ms. If this phone sounds late, move right. If early, move left. Wired earphones usually work best.'],
-    ['#tourAgain','Ready to play','Replay this tour anytime under Band → App tutorial. Tap Finish to return to the app.']
-  ]);
-  if(!androidBuild)for(let i=lessons.length-1;i>=0;i--)if(['#localBind','#hostActions','#joinIP'].includes(lessons[i].target))lessons.splice(i,1)
-  chapter('Tools','tools',[
-    ['#toolTiles button:nth-child(2)','Find a tool','Tap Tuner or open the BPM and key detector to listen or analyze a recording. Check estimates by ear.'],
-    ['#toolTiles button:nth-child(4)','Practice a scale','Open Scale library and tap Start for a steady click. Enable Play scale with click to hear one note per beat after four clicks.'],
-    ['#toolTiles button:nth-child(3)','Explore notes','Find chord shapes, scales and reference tones, transpose chords, try capo positions or explore neighboring keys.']
-  ])
-  chapter('Performance','play',[
-    ['#gig','Live setlist','Queue saved songs, reorder with the arrows and jump to the next song on Stage.'],
-    ['#practice','Practice and backing','Set practice speed and select your own recording. Align its first beat in seconds. Match files for online playback.']
-  ])
-  chapter('Session tools','band',[
-    ['#playerPanel','Identify yourself','Set your name and role. Mark ready and check connection quality before the host starts.'],
-    ['#mix','Personal mix','Set click, backing and voice levels independently on this device.'],
-    ['#pedals','Hands-free control','Connect a keyboard pedal or enable MIDI. Stage lock prevents accidental transport changes.']
-  ])
-  const chapters = [...new Set(lessons.map(s=>s.name))];
-  let pos = -1, original, view, target;
-  function resetPreview() {
-    if (view === 'community') {
-      const lib = $('communityLibrary');
-      lib.close(); lib.classList.remove('tourDemo'); lib.replaceChildren();
+  function step5(p,label,value,min,max,set){
+    const row=group5(p,'row5'),v=node2('strong')
+    function change(n){value=Math.max(min,Math.min(max,value+n));v.textContent=label.replace('@',value);if(n)set(value)}
+    act(row,'−',()=>change(-1));row.append(v);act(row,'+',()=>change(1));change(0)
+    return row
+  }
+  function drawHead5(strings){
+    const box=$('head5');box.replaceChildren()
+    const mode=settings.tuner.mode
+    if(!strings){pipe(box);return}
+    const line=['electric','bass','five'].includes(mode),n=strings.length
+    const wood=line?'#e4a75f':n===4?'#963e14':'#29282b'
+    const shape=line?'M133 280 Q130 230 110 218 L147 40 C163 -12 266 9 242 66 Q181 119 220 190 L197 280Z':'M126 280 Q126 240 91 222 L79 37 Q134 32 165 9 Q197 32 251 37 L239 222 Q204 240 204 280Z'
+    let svg='<svg viewBox="0 0 330 292"><defs><filter id="texture5"><feTurbulence type="fractalNoise" baseFrequency=".34 .036" numOctaves="4"/><feComposite in2="SourceGraphic" operator="in"/></filter><radialGradient id="post5"><stop stop-color="#171615"/><stop offset=".36" stop-color="#999"/><stop offset=".47" stop-color="#fff"/><stop offset=".58" stop-color="#222"/><stop offset=".85" stop-color="#ccc"/><stop offset="1" stop-color="#444"/></radialGradient><linearGradient id="metal5" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#666"/><stop offset="1" stop-color="#eee"/></linearGradient><linearGradient id="grain5"><stop stop-color="#24160b"/><stop offset=".5" stop-color="'+wood+'"/><stop offset="1" stop-color="'+wood+'"/></linearGradient></defs><path d="'+shape+'" fill="url(#grain5)" stroke="#cca97e" stroke-width="2"/><path d="'+shape+'" filter="url(#texture5)" opacity=".28"/><rect x="124" y="269" width="82" height="10" fill="#ede2cf"/>'
+    strings.forEach((m,i)=>{
+      const right=!line&&i>=n/2,x=line?131+i*8:right?211:119,y=224-(right?n-1-i:i)*(line?179/(n-1):148/(n/2-1)),side=right?1:-1
+      svg+='<g data-pitch="'+m+'"><path stroke="#aaa" stroke-width="6" d="M'+x+' '+y+'h'+side*49+'"/><ellipse cx="'+(x+side*50)+'" cy="'+y+'" rx="11" ry="15" fill="url(#metal5)"/><circle cx="'+x+'" cy="'+y+'" r="12" fill="url(#post5)" stroke="#ddd"/><path class="wire" fill="none" stroke="#eee" stroke-width="'+(1+(n-i)*.28)+'" d="M'+x+' '+y+'L'+(134+i*62/(n-1))+' 270v22"/></g>'
+      const b=act(box,Pitch.noteName(m),()=>{if(box.manual)tn.lock=m;highlightString(m);playRef(m)})
+      b.dataset.pitch=m;b.style.cssText='top:'+y/2.92+'%;'+(right?'right':'left')+':0'
+    })
+    box.insertAdjacentHTML('afterbegin',svg+'</svg>')
+    const row=group5(box,'row5')
+    const auto=act(row,'Auto',()=>{box.manual=false;tn.lock=null;sync()})
+    const manual=act(row,'Manual',()=>{box.manual=true;tn.lock=strings[0];sync()})
+    function sync(){auto.classList.toggle('go',!box.manual);manual.classList.toggle('go',!!box.manual);highlightString(-1)}
+    box.manual=false;sync()
+  }
+  originalTuner.querySelector('h2')?.remove()
+  const gauge5=$('tunerCard')
+  gauge5.before($('tMode').parentElement)
+  gauge5.insertAdjacentHTML('afterbegin','<div id="digit5">—</div><div class="meter5"><i id="mark5"></i></div><div class="row5"><small>−50</small><small>0</small><small>+50</small></div>')
+  gauge5.insertAdjacentHTML('afterend','<div id="head5"></div>')
+  originalTuner.querySelector('h3')?.remove()
+  $('tStrings').parentElement.hidden=true
+  if(!store.get('bc.settings',{}).tuner){$('tMode').value=settings.tuner.mode='guitar'}
+  renderStrings()
+  function board5(p,root,ivs){
+    const pcs=ivs.map(v=>(root+v)%12)
+    neckView(p,instruments[settings.instrument5]||instruments.Guitar,root,pcs,pcs.map(note2))
+  }
+  let work5=store.get('bc.builder',{key:0,minor:false,bpm:90,items:[],loop:true,click:true})
+  let stop5=()=>{}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop5()})
+  toolsHome.cleanup=()=>{stop5();stop5=()=>{};toolTab.classList.remove("full5")}
+  const save5=()=>store.set('bc.builder',work5)
+  function builder5(p){
+    const w=work5
+    p.classList.add('builder5')
+    const h=p.querySelector('h2'),title=h.firstChild
+    const stage=group5(p,'stage5')
+    const meta=group5(stage,'meta5'),card=group5(stage,'card5')
+    const current=node2('div','','current5'),dots=node2('div','','dots5'),next=node2('b')
+    card.append(node2('span','Now playing'),current,dots,next)
+    const sequence=group5(stage,'sequence5')
+    stage.hidden=true
+    const keys=group5(p,'two')
+    const root=choose(keys,'Key',noteNames,()=>{w.key=root.selectedIndex;render()})
+    root.selectedIndex=w.key
+    const quality=choose(keys,'Mode',['Major','Minor'],()=>{w.minor=!!quality.selectedIndex;render()})
+    quality.selectedIndex=+w.minor
+    const choices=group5(p,'chips','Tap to add a chord')
+    const list=group5(p,'list5','My progression')
+    const controls=group5(p,'controls5')
+    const tempo=step5(controls,'@ BPM',w.bpm,20,400,v=>{w.bpm=v;if(meta.lastChild)meta.lastChild.textContent=v+" BPM";save5()})
+    for(const [key,label] of [['loop','Loop'],['click','Metronome']]){
+      const l=node2('label',label,'row5'),c=node2('input');c.type='checkbox';c.checked=w[key];c.onchange=()=>{w[key]=c.checked;save5()};l.append(c);controls.append(l)
     }
-    if (view === 'stage') $('stage').classList.add('hide');
-    if (view === 'finder') $('song-finder').open = false;
-    view = null;
-  }
-  function screen(next) {
-    if (view === next) return;
-    resetPreview();
-    view = next;
-    if(next==='tools'){toolsHome();q('[data-tab=tuner]').click();return}
-    if(next==='tuner')openTool(0);
-    const tab = ['editor','songs','finder','community'].includes(next) ? 'songs' :
-      ['online','band'].includes(next) ? 'band' : next === 'tuner' ? 'tuner' : 'play';
-    q('[data-tab="'+tab+'"]').click();
-    settings.mode = next === 'metro' ? 'metro' : 'songs';
-    applyMode(); showReady();
-    if (next === 'editor') q('.songNav button:nth-child(2)').click();
-    if (next === 'finder') $('song-finder').open = true;
-    if (tab === 'band') { localMode = androidBuild && next !== 'online'; transportUI(); }
-    if (next === 'stage') {
-      $('stage').classList.remove('hide');
-      prepareStage({song:T.normalize(SAMPLE),plain:false,fromBar:1,loop:false});
-      $('stDots').firstChild?.classList.add('lit');
+    tempo.prepend(node2('span','Tempo'))
+    controls.append(tempo)
+    const transport=group5(p,'row5 transport5')
+    const extra=node2('details','','extra5')
+    p.append(extra);extra.append(node2('summary','Show fretboard'))
+    const notes5=group5(extra,'')
+    extra.ontoggle=()=>{if(extra.open&&w.items[shown]){notes5.replaceChildren();board5(notes5,w.items[shown].root,w.items[shown].ivs)}}
+    let timer,index=0,beat=0,deadline=0,shown=-1
+    const start=act(transport,'Play loop',()=>{
+      if(timer)return stop5(true)
+      if(play)return toast2('Stop playback on Play first.')
+      ensureAudio();deadline=ctx.currentTime;start.textContent='Pause';start.dataset.pausing=true;stage.hidden=false
+      card.firstChild.textContent='Now playing';p.classList.add('running5');title.textContent='Practice'
+      meta.replaceChildren(node2('b',note2(w.key)+(w.minor?' minor':' major')),node2('b',w.bpm+' BPM'))
+      if(shown===-1)sequence.replaceChildren(...w.items.map(c=>node2('span',c.name)))
+      window.scrollTo(0,0)
+      timer=setInterval(tick,16);tick()
+    },'go')
+    act(transport,'■',()=>{stop5();window.scrollTo(0,0)}).setAttribute('aria-label','Stop practice')
+    const shelf=node2('details','','shelf5');p.append(shelf)
+    shelf.append(node2('summary','Saved progressions'))
+    const saved=group5(shelf,'box5')
+    const name=node2('input');name.placeholder='Progression name';saved.append(name)
+    const library=store.get('bc.progressions',[])
+    act(saved,'Save',()=>{
+      const title=name.value.trim()
+      if(!title||!w.items.length)return toast2('Name your progression and add a chord.')
+      const at=library.findIndex(x=>x.title===title)
+      if(at>=0&&!confirm('Replace this progression?'))return
+      library[at<0?library.length:at]={title,data:JSON.parse(JSON.stringify(w))}
+      if(!store.set('bc.progressions',library))return toast2('Storage full')
+      showLibrary();toast2('Saved')
+    })
+    act(saved,'Clear progression',()=>{if(confirm('Clear current progression?')){w.items=[];render()}})
+    const entries=group5(saved,'list5')
+    function showLibrary(){
+      entries.replaceChildren()
+      library.forEach(({title,data},i)=>{
+        const row=group5(entries,'row5')
+        act(row,title,()=>{work5=JSON.parse(JSON.stringify(data));save5();openTool(6)})
+        act(row,'Delete',()=>{if(confirm('Delete saved progression?')){library.splice(i,1);store.set('bc.progressions',library);showLibrary()}})
+      })
     }
-    if (next === 'community') demoLibrary();
+    showLibrary()
+    act(list.previousElementSibling,'Save',()=>{shelf.open=true;name.focus();name.scrollIntoView({block:'center'})})
+    stop5=(pause=false)=>{
+      if(!timer && !p.classList.contains('running5'))return
+      clearInterval(timer);timer=null;hushLesson();list.inert=keys.inert=choices.inert=saved.inert=false
+      start.dataset.pausing=false;start.textContent=pause?'Resume':'Play loop'
+      if(!pause){title.textContent='Progression Builder';p.classList.remove('running5');extra.open=false}
+      if(!pause){index=beat=0;shown=-1;stage.hidden=true}
+      else card.firstChild.textContent='Paused'
+    }
+    function tick(){
+      if(ctx.currentTime<deadline)return
+      if(index>=w.items.length){if(!w.loop)return stop5();index=0}
+      const item=w.items[index]
+      if(!beat)hearLesson(item.ivs.map(i=>48+item.root+i))
+      if(w.click){
+        const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime
+        o.frequency.value=beat?900:1400;g.gain.value=.18;g.gain.exponentialRampToValueAtTime(.001,t+.045);o.connect(g).connect(bus('click'));o.start();o.stop(t+.05)
+      }
+      if(index!==shown){
+        sequence.children[shown]?.classList.remove('active5')
+        shown=index;current.textContent=item.name
+        const active=sequence.children[index];active.classList.add('active5')
+        sequence.scrollLeft=active.offsetLeft-sequence.clientWidth/2+active.clientWidth/2
+        dots.replaceChildren(...Array.from({length:Math.min(16,item.beats)},()=>node2('i')))
+        if(extra.open){notes5.replaceChildren();board5(notes5,item.root,item.ivs)}
+      }
+      ;[...dots.children].forEach((d,i)=>d.classList.toggle('active5',i===beat%16))
+      next.textContent=(item.beats>16?(beat+1)+' / '+item.beats+' · ':'')+'Next   '+(w.items[index+1]?.name||(w.loop?w.items[0].name:'End'))
+      deadline=Math.max(deadline,ctx.currentTime-.03)+60/w.bpm
+      if(++beat>=item.beats){beat=0;index++}
+    }
+    function render(){
+      stop5();save5();choices.replaceChildren();list.replaceChildren();start.disabled=!w.items.length
+      const scale=w.minor?scaleTypes['Natural minor']:scaleTypes.Major
+      scale.forEach((v,i)=>{
+        const r=(w.key+v)%12,ivs=[0,2,4].map(j=>(scale[(i+j)%7]-v+12)%12)
+        const name=note2(r)+(ivs[2]===6?'dim':ivs[1]===3?'m':'')
+        act(choices,name,()=>{w.items.push({name,root:r,ivs,beats:4});render()})
+      })
+      function move(i,j){if(j>=0&&j<w.items.length){w.items.splice(j,0,w.items.splice(i,1)[0]);render()}}
+      w.items.forEach((c,i)=>{
+        const row=group5(list,'row5')
+        row.dataset.order=i
+        const grip=act(row,'⠿',()=>move(i,i?i-1:1),'grip5')
+        grip.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.stopPropagation();e.preventDefault();move(i,i+(e.key==='ArrowDown'?1:-1))}}
+        grip.setAttribute('aria-label','Move '+c.name+' up or drag')
+        grip.onpointerdown=e=>{grip.setPointerCapture(e.pointerId)}
+        grip.onpointerup=e=>{const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-order]');if(dest&&+dest.dataset.order!==i)move(i,+dest.dataset.order)}
+        act(row,c.name,()=>hearLesson(c.ivs.map(v=>48+c.root+v)))
+        step5(row,'@ beats',c.beats,1,128,v=>{c.beats=v;save5()})
+        act(row,'×',()=>{w.items.splice(i,1);render()})
+      })
+    }
+    render()
   }
-
-  function positionTip() {
-    if (!tour.open || tour.className !== 'lesson' || !target) return;
-    const h = tour.clientHeight, w = tour.clientWidth;
-    const r = target.getBoundingClientRect(), pad = 5;
-    const top = Math.max(2,r.top-pad), bottom = Math.min(h-2,r.bottom+pad);
-    const left = Math.max(2,r.left-pad), right = Math.min(w-2,r.right+pad);
-    Object.assign(spot.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
-    const above = top > h-bottom;
-    const room = (above ? top : h-bottom)-22;
-    card.style.maxHeight = Math.max(100,room)+'px';
-    card.style.top = (above ? Math.max(6,top-card.offsetHeight-12) : Math.min(h-card.offsetHeight-6,bottom+12))+'px';
+  function ear5(p){
+    const names=['Minor third','Major third','Perfect fourth','Perfect fifth'],intervals=[3,4,5,7]
+    const stats=store.get('bc.ear',{hits:0,total:0})
+    let round=0,score=0
+    const box=group5(p)
+    function next(){
+      box.replaceChildren(node2('strong','Interval recognition · '+(round+1)+' / 10'))
+      const root=Math.floor(Math.random()*12),which=Math.floor(Math.random()*4)
+      const listen=()=>hearLesson([48+root,48+root+intervals[which]],.72)
+      act(box,'▶ Listen again',listen,'wide go')
+      const grid=group5(box,'two','Which interval did you hear?')
+      names.forEach((n,i)=>act(grid,n,()=>{
+        grid.querySelectorAll('button').forEach(b=>b.disabled=true)
+        const ok=i===which
+        round++;stats.total++;if(ok){score++;stats.hits++}
+        store.set('bc.ear',stats)
+        box.append(node2('p',(ok?'Correct! ':'Answer · ')+names[which]+' · '+intervals[which]+' semitones'),node2('strong','Score '+score+'/'+round+' · All time '+stats.hits+'/'+stats.total))
+        act(box,round===10?'New quiz':'Next question',()=>{if(round===10)round=score=0;next()},'wide go')
+        board5(box,root,[0,intervals[which]])
+      }))
+      listen()
+    }
+    act(box,'Start 10 questions',next,'wide go')
   }
-  function step(i) {
-    if (i >= lessons.length) return finish();
-    pos = i;
-    const x = lessons[i], intro = i === -1, menu = i === -2;
-    tour.className = intro ? 'intro' : menu ? 'index' : 'lesson';
-    card.removeAttribute('style');
-    card.scrollTop = 0;
-    spot.hidden = $('coachLine').hidden = !x;
-
-    q('#coachCard header').hidden = intro;
-    $('chapters').hidden = !menu;
-    q('#coachCard footer').hidden = menu;
-    $('topics').textContent = menu ? 'Full tour' : 'Topics  ›  '+(x?.name || '');
-    $('coachTitle').textContent = intro ? 'BandClick' : menu ? 'Explore BandClick' : x.title;
-    $('coachText').textContent = intro ? 'Practice solo, build a song or play together on a hotspot. Take a guided tour at your own pace.' :
-      menu ? 'Choose where to start. You can skip the tour anytime.' : x.body;
-    $('back').textContent = intro ? 'Skip' : 'Back';
-    $('forward').textContent = intro ? 'Start tour' : i === lessons.length-1 ? 'Finish' : 'Next';
-    target = null;
-    if (!x) { resetPreview(); return; }
-    q('#coachLine i').style.width = 100*(i+1)/lessons.length+'%';
-    screen(x.view);
-    requestAnimationFrame(()=>{
-      if (!tour.open || i !== pos) return;
-      target = q(x.target);
-      if (!target?.offsetWidth) target = q('#tabs');
-      target.scrollIntoView({block:'center',behavior:'instant'});
-      positionTip();
-      requestAnimationFrame(positionTip);
-    });
+  function converter5(p){
+    const tabs=group5(p,'row5 convertTabs5'),body=group5(p,'convert5')
+    function show(mode){
+      body.replaceChildren()
+      ;[...tabs.children].forEach((b,i)=>b.classList.toggle('go',i===mode))
+      transposeTool(body,mode>0,mode===2)
+    }
+    ;['Transpose','Capo','Easy Chords'].forEach((label,i)=>act(tabs,label,()=>show(i)))
+    show(0)
   }
-  function finish() {
-    if (!tour.open) return;
-    resetPreview();
-    settings.mode = original.mode; localMode = original.local;
-    transportUI(); applyMode(); showReady();
-    tour.close();
-    q('[data-tab="'+original.tab+'"]').click();
-    window.scrollTo(0,original.scroll);
-    store.set('bc.tourDone',true);
+  function capoBoard5(p,fret){
+    const first=Math.max(1,fret-3)
+    const board=group5(p,'capo5')
+    for(const n of ['e','B','G','D','A','E']){
+      const row=group5(board,'string5')
+      row.append(node2('b',n))
+      for(let j=first;j<first+5;j++)row.append(node2('span',n==='G'&&[3,5,7,9,12].includes(j)?'●':'',j===fret?'lit':''))
+    }
+    const nums=group5(board,'string5 nums5');nums.append(node2('b'))
+    for(let j=first;j<first+5;j++)nums.append(node2('span',j))
   }
-  function startTour(first) {
-    if (play || role !== 'solo' || net.ws?.readyState < 2 || stream || tn.on)
-      return msg('Stop playback, scanning or tuning and leave the session before the tour.');
-    original = {mode:settings.mode,local:localMode,tab:q('#tabs button.on').dataset.tab,scroll:scrollY};
-    step(first ? -1 : -2);
-    tour.showModal();
+  function diagram5(p,text){
+    const details=node2('details');p.append(details);details.append(node2('summary','View chord diagrams'))
+    details.ontoggle=()=>{
+      if(!details.open||details.children.length>1)return
+      for(const symbol of new Set(text.split(/[\s|,]+/).filter(Boolean))){
+        const m=symbol.replaceAll('♭','b').replaceAll('♯','#').match(/^([A-G])([b#]?)([^/]*)(.*)$/)
+        const type=m&&labTypes.find(t=>t.sym===m[3])
+        details.append(node2('h3',symbol))
+        if(!type){details.append(node2('small','Diagram unavailable'));continue}
+        const root=('C D EF G A B'.indexOf(m[1])+12+(m[2]==='b'?-1:m[2]?1:0))%12
+        if(m[4])details.append(node2('small','Base shape · play '+m[4].slice(1)+' in the bass'))
+        guitarShapes(details,root,type)
+      }
+    }
   }
-  chapters.forEach(name=>{
-    const b=document.createElement('button');
-    b.textContent = name;
-    const arrow=document.createElement('span'); arrow.textContent='→'; b.append(arrow);
-    b.onclick=()=>step(lessons.findIndex(s=>s.name===name));
-    $('chapters').append(b);
-  });
-  $('tourAgain').onclick = () => startTour(false);
-  $('forward').onclick = () => step(pos+1);
-  $('topics').onclick = () => step(pos===-2 ? 0 : -2);
-  $('skipTour').onclick = finish;
-  $('back').onclick = () => pos<0 ? finish() : step(pos-1);
-  tour.oncancel = e => {e.preventDefault(); $('back').click();};
-  window.addEventListener('resize',positionTip);
-  if (!store.get('bc.tourDone',false)) startTour(true);
+  function results5(out,r){
+    let bpm=r.bpm
+    out.replaceChildren(node2('h3','✓  Analysis complete'))
+    const pair=group5(out,'two results5')
+    const tempo=group5(pair),keyDisplay=group5(pair)
+    tempo.append(node2('span','Tempo'),node2('div',bpm?bpm+' BPM':'Unclear','big5'))
+    keyDisplay.append(node2('span','Likely key'),node2('div',r.key||'Unclear','big5'))
+    out.append(node2('small',(r.strong?'Strong':'Uncertain')+' pulse · '+(r.clear?'Check by ear':'Key uncertain')))
+    if(bpm){
+      const row=group5(out,'row5','Beat options')
+      for(const v of [Math.round(bpm/2),bpm,bpm*2]){
+        const button=act(row,v+' BPM',()=>{bpm=v;out.querySelector('.big5').textContent=v+' BPM';for(const b of row.children)b.classList.toggle('go',b===button)})
+        button.classList.toggle('go',v===bpm)
+      }
+      act(out,'Use in metronome',()=>{metroSet({bpm});setMode('metro');q('[data-tab=play]').click()},'wide go')
+    }
+    if(r.key){
+      const key=noteNames.indexOf(r.key.split(' ')[0]),minor=r.key.endsWith('minor')
+      const names=minor?['m','dim','','m','m','','']:['','m','m','','','m','dim']
+      out.append(node2('p','Chords in '+r.key+' · '+(minor?scaleTypes['Natural minor']:scaleTypes.Major).map((x,i)=>note2(x+key)+names[i]).join('  ')))
+      act(out,'Open Progression Builder',()=>{Object.assign(work5,{key,minor,bpm:bpm||work5.bpm});save5();openTool(6)},'wide')
+    }
+    act(out,'Listen again',()=>openTool(1),'wide')
+  }
+  const tips5=[
+    'Choose your tuning. Start the microphone and pluck one string. Tune up if flat or down if sharp. Manual locks onto the string you tap. Tap a peg to hear it.',
+    'Play a steady section for 12 seconds or import your recording. Check the likely key by ear. If 160 feels fast, try 80 BPM.',
+    'Pick an instrument, root and chord type. Tap a shape to hear it. × means muted, 0 means open. Swipe the fretboard to explore higher positions.',
+    'Pick a scale and tap notes to listen. Start slowly with the practice metronome and increase the tempo as you get comfortable.',
+    'Transpose changes key. Capo keeps the original sound with different shapes. For example, play C at fret 2 to sound D. Easy Chords ranks positions by common open shapes.',
+    'Hear two notes, then choose their distance. A perfect fifth spans seven semitones. Replay as often as you like.',
+    'Choose a key to see suggested chords. Tap to add, drag the grip to reorder and set beats for each chord. Change the key to add other chords. Save by name.',
+    'Tap a key to see related chords. Move clockwise by fifths. Select a degree to hear its chord and explore the notes.',
+    'Select Songs for an arrangement or Metronome for a steady pulse. Set the count-in and tap Start. Tap a part to start there.',
+    'Open Editor, set the tempo and meter, then add parts. In 4/4 an eight-bar verse lasts 32 beats. Save your changes before switching songs.',
+    'Host a session or join by QR or code. When everyone is ready, the host starts playback. Adjust speaker timing under Settings.'
+  ]
+  const topics5=[...utilities.map(u=>u[0]),'Play','Song editor','Band sessions']
+  function sheet5(title,body){
+    const d=node2('dialog','','sheet5');document.body.append(d)
+    d.append(node2('h2',title),node2('p',body))
+    d.onclose=()=>d.remove()
+    let y
+    d.ontouchstart=e=>{y=e.touches[0].clientY}
+    d.ontouchend=e=>{if(!d.scrollTop&&e.changedTouches[0].clientY-y>85)d.close()}
+    d.showModal();return d
+  }
+  function explain5(i){
+    const d=sheet5(topics5[i],tips5[i]);act(d,'Got it',()=>d.close(),'wide go')
+  }
+  function help5(p,i){
+    const h=p.querySelector('h2')||p
+    const b=act(h,'ⓘ',()=>explain5(i),'info5')
+    b.setAttribute('aria-label','Help for '+topics5[i])
+    if(!i)act(h,'⛶',()=>toolTab.classList.toggle('full5'),'info5').setAttribute('aria-label','Toggle fullscreen')
+  }
+  function intro5(i=0){
+    const d=sheet5(['Welcome to BandClick','Play together','Explore music tools'][i],['Choose a tempo and rhythm on Play, then tap Start.','Arrange your song in Songs. Open Band to invite players with a QR code.','Tune up, practice scales and build progressions. Tap ⓘ for help.'][i])
+    const finish=()=>{store.set('bc.tourDone',true);d.close()}
+    d.oncancel=finish
+    d.append(node2('p',(i+1)+' / 3'))
+    act(d,i===2?'Finish':'Next',()=>{if(i===2)return finish();d.close();intro5(i+1)},'wide go')
+    act(d,'Skip',finish,'wide')
+  }
+  const paths5=[
+    'M6 3v9a6 6 0 0 0 12 0V3M12 18v5M2 6v4M22 6v4',
+    'M3 21L9 3h6l6 18ZM12 16l7-12M10 16h4',
+    'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18M9 8a1 1 0 1 1 0 2a1 1 0 1 1 0-2',
+    'M8 18V6l13-3v12M8 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+    'M3 7h18l-4-4M21 17H3l4 4',
+    'M4 10a8 8 0 1 1 14 5c-4 4-2 7-7 7a4 4 0 0 1-4-4M8 10a4 4 0 1 1 4 4v2',
+    'M2 16h5v5H2zM9 10h5v5H9zM16 4h5v5h-5zM7 18l2-5M14 12l2-5',
+    'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3'
+  ]
+  ;[...$('toolTiles').children].forEach((b,i)=>b.firstChild.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths5[i]+'"/></svg>')
+  const prefs5=group5(q('main'),'prefs5')
+  prefs5.hidden=true
+  const gear5=act(q('.apphead'),'⚙︎',()=>{if(toolTab.classList.contains('on'))toolsHome();prefs5.hidden=false;window.scrollTo(0,0);back5.focus()},'info5')
+  gear5.setAttribute('aria-label','Settings')
+  gear5.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l1 3 2 1 3-.6 2 3.5-2 2v2l2 2-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2v-2l-2-2L4 5.4 7 6l2-1Z"/><circle cx="12" cy="12" r="3.5"/></svg>'
+  const back5=act(prefs5,'‹  Settings',()=>{prefs5.hidden=true;gear5.focus()},'back5')
+  q('#tabs').addEventListener('click',()=>prefs5.hidden=true)
+  for(const [i,id] of ['play','songs','band'].entries()){
+    const section=$('tab-'+id)
+    const b=act(section,'ⓘ',()=>explain5(i+8),'info5')
+    section.prepend(b);b.setAttribute('aria-label',topics5[i+8]+' help')
+  }
+  const old5=$('clickChk').closest('.panel')
+  old5.previousElementSibling.hidden=true
+  const sound5=group5(prefs5,'box5','Sound & playback')
+  sound5.append($('clickChk').parentElement,$('soundSel').parentElement,$('mix'))
+  function toggle5(p,label,key,on=false){
+    const l=node2('label',label,'row5'),c=node2('input')
+    c.type='checkbox';c.checked=settings[key]??on
+    c.onchange=()=>{settings[key]=c.checked;saveSettings();apply5()}
+    l.append(c);p.append(l)
+  }
+  if(androidBuild)toggle5(sound5,'Background playback','background',true)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&androidBuild&&settings.background===false&&play){stopPlayback();if(role==='host')sendStop()}})
+  const feedback5=group5(prefs5,'box5','Beat & feedback')
+  feedback5.append($('flashChk').parentElement,$('vibChk').parentElement,$('voiceChk').parentElement,$('voiceTest').closest('.slide'))
+  const music5=group5(prefs5,'box5','Music preferences')
+  const inst5=choose(music5,'Instrument',Object.keys(instruments).filter(n=>n!=='Piano'),()=>{
+    settings.instrument5=inst5.value;saveSettings();apply5()
+    $('tMode').value=['guitar','bass','ukulele','five','lowg','baritone'][inst5.selectedIndex];$('tMode').dispatchEvent(new Event('change'))
+  })
+  inst5.value=settings.instrument5||'Guitar'
+  music5.append($('refVal').closest('label'))
+  toggle5(music5,'Prefer flats','flat5');toggle5(music5,'Left-handed fretboards','left5')
+  const display5=group5(prefs5,'box5','Display')
+  toggle5(display5,'Keep screen awake during playback','awake',true)
+  toggle5(display5,'Reduce animations','reduce5')
+  const colors5={Lime:'#c6ff48',Mint:'#75ffd2',Sky:'#91d5ff',Amber:'#ffce75'}
+  const accent5=choose(display5,'Accent color',Object.keys(colors5),()=>{settings.color5=accent5.value;saveSettings();apply5()})
+  accent5.value=settings.color5||'Lime'
+  function apply5(){
+    document.body.classList.toggle('left5',!!settings.left5)
+    document.body.classList.toggle('reduce5',!!settings.reduce5)
+    document.documentElement.style.setProperty('--accent',colors5[settings.color5]||colors5.Lime)
+    chordDraft.flats=!!settings.flat5
+    noteNames.splice(0,12,...(settings.flat5?'C D♭ D E♭ E F G♭ G A♭ A B♭ B':'C C♯ D D♯ E F F♯ G G♯ A A♯ B').split(' '))
+    labState.instrument=Object.keys(instruments).indexOf(inst5.value)
+  }
+  apply5()
+  prefs5.append(node2('h3','Band & sync'),old5)
+  const about5=group5(prefs5,'box5','Help & about')
+  $('tourAgain').textContent='Replay tutorial';$('tourAgain').onclick=()=>intro5()
+  about5.append($('tourAgain'))
+  act(about5,'Help center',()=>{
+    const d=sheet5('Help center','Select a topic.')
+    topics5.forEach((n,i)=>act(d,n,()=>explain5(i),'wide'))
+    act(d,'Close',()=>d.close(),'wide go')
+  },'wide')
+  act(about5,'Backup & restore',backup5,'wide')
+  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC5 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
+  if(!store.get('bc.tourDone',false))intro5()
+  window.back5=()=>{
+    if(!prefs5.hidden){back5.click();return true}
+    if(toolTab.classList.contains('on')&&!$('toolWork').hidden){toolsHome();return true}
+    return false
+  }
+  function backup5(){
+    const d=sheet5('Backup & restore','Save your songs and saved progressions as JSON. Audio files and device settings stay on this device.')
+    const file=node2('input');file.type='file';file.accept='.json,application/json';file.hidden=true;d.append(file)
+    act(d,'Export backup',()=>{
+      const payload=JSON.stringify({format:'BC5',songs,gig:queue2,progressions:store.get('bc.progressions',[])})
+      if(androidBuild&&localPort){localPort.postMessage('0|backup|'+payload);return}
+      const link=node2('a','Download backup')
+      link.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}))
+      link.download='BandClick-backup.json';d.append(link);link.click()
+      d.addEventListener('close',()=>URL.revokeObjectURL(link.href))
+    },'wide')
+    const msg=node2('p')
+    file.onchange=async()=>{
+      if(!file.files.length)return
+      if(play||dirty||role!=='solo'){msg.textContent='Stop playback, save edits and leave your session first.';return}
+      try{
+        const data=JSON.parse(await file.files[0].text())
+        const valid=(n,l,h)=>Number.isInteger(n)&&n>=l&&n<=h
+        if(data.format!=='BC5'||!Array.isArray(data.songs)||!data.songs.length||!Array.isArray(data.progressions))throw Error()
+        for(const song of data.songs){
+          if(typeof song.name!=='string'||!valid(song.bpm,20,400)||!Array.isArray(song.sections)||!song.sections.length||!song.sections.every(s=>typeof s.name==='string'&&valid(s.bars,1,999)))throw Error()
+          sanitizeSong(song)
+        }
+        for(const {title,data:w} of data.progressions){
+          if(typeof title!=='string'||!valid(w.bpm,20,400)||!valid(w.key,0,11)||!Array.isArray(w.items)||!w.items.every(c=>typeof c.name==='string'&&valid(c.beats,1,128)&&valid(c.root,0,11)&&Array.isArray(c.ivs)&&c.ivs.length===3&&c.ivs.every(n=>valid(n,0,11))))throw Error()
+        }
+        if(!confirm('Replace local songs and saved progressions with '+data.songs.length+' songs and '+data.progressions.length+' progressions?'))return
+        const prev=localStorage.getItem('bc.songs')
+        if(!store.set('bc.songs',data.songs))throw Error()
+        if(!store.set('bc.progressions',data.progressions)){
+          if(prev===null)localStorage.removeItem('bc.songs');else localStorage.setItem('bc.songs',prev)
+          throw Error()
+        }
+        store.set('bc.gig',Array.isArray(data.gig)?data.gig.filter(id=>typeof id==='string'):[]);location.reload()
+      }catch{msg.textContent='Restore failed. Check the backup format and available storage.'}
+      finally{file.value=''}
+    }
+    act(d,'Restore backup',()=>file.click(),'wide')
+    d.append(msg);act(d,'Close',()=>d.close(),'wide go')
+  }
 
   if (location.hash === '#song-finder') {
     document.querySelector('[data-tab="songs"]').click();
@@ -15910,5 +16187,165 @@ body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLi
 #editor .bpmLabel input:focus,#editor .bpmLabel input.wide{width:3.5ch}
 #editor .barStrip{gap:0}
 </style>
-</body>
+<style>#opening{position:absolute;z-index:4;pointer-events:none;color:var(--accent);font-weight:700}
+#scanBox{touch-action:none;overflow:hidden}
+#video::-webkit-media-controls,#video::-webkit-media-controls-start-playback-button{display:none!important}
+body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMenu p,#tGauge,.box5[hidden]{display:none!important}
+.apphead .info5{margin:0}
+.apphead #status{margin-left:auto}
+.info5,.back5,.grip5{color:var(--accent);background:none;padding:4px 8px;border:none;font-size:23px;min-height:40px}
+.tab>.info5,#toolWork h2 .info5{float:right}
+.back5{font-size:26px;font-weight:750;color:var(--text)}
+.prefs5 h3{color:var(--accent);font-size:18px;margin:22px 0 10px}
+.box5,.sheet5{background:var(--surface);padding:15px;border-radius:18px;color:var(--text);border:1px solid var(--line);margin:12px 0}
+.box5>*+*,.more5>*,.sheet5 button{margin-top:10px}
+.sheet5{margin:auto auto 0;width:min(520px,100%);max-height:85dvh;overscroll-behavior:contain;padding:24px 20px max(22px,env(safe-area-inset-bottom))}
+.sheet5::backdrop{background:#000b}
+.sheet5 p{line-height:1.55}
+.row5,.prefs5 .check{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+.prefs5 .check{flex-direction:row-reverse}
+.prefs5 input[type=checkbox],.row5 input[type=checkbox]{appearance:none;width:43px;height:25px;border-radius:99px;flex-shrink:0;background:radial-gradient(circle at 13px,#fff 9px,transparent 10px),#555}
+.prefs5 input[type=checkbox]:checked,.row5 input[type=checkbox]:checked{background:radial-gradient(circle at 30px,#fff 9px,transparent 10px),var(--accent)}
+.prefs5 label{min-height:40px;color:var(--text);font-size:16px}
+body.reduce5 *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+#tab-tuner #toolTiles button{align-items:center;justify-content:center;gap:9px;min-height:120px;text-align:center;padding:12px;font-size:16px;line-height:1.2;border-radius:18px}
+#toolTiles svg{width:40px;height:40px;stroke:var(--accent);fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#toolTiles{margin-top:16px}
+#tab-tuner.full5{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:20px}
+#digit5,.big5{font-size:clamp(42px,11vw,64px);color:var(--accent);font-weight:800;text-align:center}
+#tunerCard{background:none;border:none;padding:8px}
+.meter5{position:relative;height:24px;background:repeating-linear-gradient(90deg,#aaa 0 2px,transparent 2px 5%);margin:10px}
+#mark5{position:absolute;top:-6px;bottom:-6px;background:var(--accent);width:4px;left:50%;box-shadow:0 0 12px var(--accent)}
+#head5:has(svg){position:relative;max-width:325px;aspect-ratio:330/292;margin:auto auto 63px}
+#toolWork #head5 svg{width:100%;height:auto;display:block;stroke:none}
+#head5>button{position:absolute;transform:translateY(-50%);min-height:33px;padding:4px;width:18%;font-size:15px}
+#head5 .row5{position:absolute;inset:100% 0 auto}
+#head5 .lit .wire{stroke:var(--accent);stroke-width:4}
+#head5 button.lit,.row5 button.go{background:var(--accent);color:#111}
+#toolWork .row5 button{flex:1;min-width:0;padding:8px 5px;font-size:14px}
+.list5>.row5{padding:6px 0;border-bottom:1px solid var(--line)}
+.list5 .row5 .row5{flex:3}
+.grip5{touch-action:none;cursor:grab}
+.labNeck,.capo5,.labShapes button svg{background:repeating-linear-gradient(2deg,#ffffff06 0 1px,#0001 2px 4px),linear-gradient(115deg,#251912,#543625,#2a1c13)}
+body.left5 :is(.labNeck svg,.labShapes svg,.capo5),body.left5 :is(.labNeck,.labShapes) svg text,body.left5 .capo5 b,body.left5 .nums5 span{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}
+.capo5{padding:10px 0 0;border-radius:10px}
+.string5{display:grid;grid-template-columns:24px repeat(5,1fr);text-align:center;height:23px}
+.string5 span{border-inline:1px solid #aaa;background:linear-gradient(transparent 45%,#f0dfc2 48% 54%,transparent 56%)}
+.string5:nth-child(n+4) span{background:linear-gradient(transparent 44%,#f0dfc2 47% 57%,transparent 59%)}
+.string5 span.lit{background:linear-gradient(90deg,transparent 44%,var(--accent) 44% 66%,transparent 66%)}
+.nums5 span{border:none;background:none!important}
+#toolWork .listen5{height:160px;display:flex;align-items:center;justify-content:center;font-size:85px;color:var(--accent);gap:3px}
+.listen5 i{background:var(--accent);width:5px;border-radius:6px}
+.box5,.more5,#reading{overflow-wrap:anywhere}
+#toolWork .row5 strong{font-size:15px}
+#toolWork summary{padding:12px 0}
+#toolWork .more5 .box5 p{color:var(--accent);font-weight:700}
+#toolWork.suite{padding:0;border:none;background:none}
+#toolWork h2,#toolMenu h2{font-size:clamp(23px,6vw,29px);font-weight:760;letter-spacing:-.7px}
+#toolWork h2 .info5{margin:0;padding:0 4px;min-height:26px}
+#toolWork.builder5.running5>:not(h2,.stage5,.controls5,.transport5,.extra5),#toolWork.builder5:not(.running5) .extra5{display:none}
+#toolWork.builder5 h3 button{float:right;margin:0;min-height:34px}
+.builder5 .chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.builder5 .chips button{padding:0;font-size:14px}
+#toolWork .controls5{display:grid;grid-template-columns:1fr 1.3fr;gap:10px;margin:16px 0}
+#toolWork .controls5 label{display:flex;color:var(--text);margin:0;font-weight:600;font-size:15px}
+#toolWork .controls5 input{width:43px;min-width:43px}
+.controls5>div.row5{grid-column:1/-1;font-size:17px;font-weight:600}
+#toolWork .controls5>.row5 button{flex:0 0 49px;font-size:23px}
+.controls5>.row5 span{margin-right:auto}
+.controls5 strong{min-width:84px;text-align:center}
+#toolWork .transport5 button{min-height:55px;font-size:18px;font-weight:700}
+#toolWork .transport5 button+button{display:none}
+#toolWork.running5 .transport5 button+button{display:block;flex:0 0 58px}
+#toolWork .extra5,#toolWork .shelf5{margin:13px 0}
+.meta5,.sequence5{display:flex;gap:9px;overflow:auto;position:relative;scrollbar-width:none}
+.meta5 b,.sequence5 span,.builder5 .list5>.row5,.card5{background:var(--surface-2);padding:8px 14px;border-radius:11px}
+.card5{text-align:center;background:linear-gradient(145deg,#202120,#161716);border:1px solid var(--line);border-radius:20px;margin:15px 0;padding:clamp(15px,3vh,28px)}
+.card5 span{color:#ccc}
+.card5 b{font-size:20px;white-space:pre}
+.current5{font-size:clamp(68px,12vh,112px);font-weight:800;letter-spacing:-.035em;line-height:1.25;color:var(--accent)}
+.dots5{display:flex;justify-content:center;gap:12px;margin:4px 0 18px}
+.dots5 i{width:15px;aspect-ratio:1;background:#70716f;border-radius:100%}
+.sequence5 span{flex:1 0 21%;text-align:center;font-size:21px;font-weight:700;padding:13px 2px}
+.sequence5 .active5,.dots5 .active5{background:var(--accent);color:#10110f}
+.builder5 .list5>.row5{margin:8px 0;padding:6px 3px;background:var(--surface)}
+.builder5 .list5>.row5>button{background:none;margin:0}
+#toolWork .builder5 .list5 strong{white-space:nowrap}
+#toolWork .convertTabs5 button{background:none;color:var(--muted);border-radius:0;border-bottom:2px solid var(--line);font-weight:600}
+#toolWork .convertTabs5 .go{color:var(--text);border-color:var(--accent)}
+#toolWork .convertTabs5{margin-bottom:12px}
+#toolWork .row5 button{transition:none}
+#tStatus{font-size:20px;margin:2px}
+#toolWork:has(#head5) h2{margin:0 0 4px}
+#tunerCard{padding:0;margin:0}
+#digit5{font-size:48px;line-height:1.15}
+#tReadout{margin:3px}
+#head5:has(svg){max-width:min(300px,34vh);margin-bottom:54px}
+#head5>button{min-height:29px;padding:3px}
+#toolReturn{min-height:36px;margin:0}
+#tToggle{margin:4px 0}
+#toolWork .composer output{user-select:text}
+.controls5>label.row5{grid-column:auto}
+#toolWork.running5 h2{margin:0 0 12px;font-size:29px}
+.running5 .card5{padding:clamp(12px,2.2vh,22px)}
+#toolWork.running5 .controls5{gap:5px 18px;margin:14px 0 7px}
+#toolWork .controls5 .row5>input{width:43px}
+#toolWork .introListen5{text-align:center;margin:12px auto 22px;max-width:300px}
+.introListen5 strong{display:block;font-size:24px;color:var(--text);margin-bottom:8px}
+#toolWork .listen5{height:215px;background:radial-gradient(circle,#21241c 30%,#191a15 31% 40%,#141511 41% 50%,transparent 51%)}
+#toolWork .results5>.box5{padding:13px 5px;text-align:center;font-size:15px}
+#toolWork .results5 .big5{font-size:clamp(20px,6vw,32px)}
+#toolWork .converted5{margin:10px 0;gap:7px}
+.converted5 b{background:var(--accent);color:#12140e;border-radius:10px;padding:10px 17px}
+.visual5{margin-bottom:12px}
+#head5 svg ellipse,#head5 svg circle{filter:drop-shadow(1px 2px 2px #0009)}
+#toolWork .row5 button.go{color:#111!important;background:var(--accent)!important}
+#toolWork .convertTabs5 button.go{color:var(--text)!important;background:transparent!important}
+@media(max-height:790px){
+.running5 .current5{font-size:70px}
+.running5 .card5{margin:8px 0;padding:10px}
+.running5 .dots5{margin-bottom:8px}
+.running5 .sequence5 span{padding:8px 2px}
+}
+#toolWork.builder5:not(.running5) .controls5 label{display:none}
+#toolWork.builder5:not(.running5) h3{margin:13px 0 4px}
+#toolWork.builder5:not(.running5) .controls5{margin:10px 0 5px}
+#toolWork .list5>.row5>button{font-size:17px;font-weight:650}
+#toolWork.builder5 .list5>.row5{padding:1px 4px;margin:6px 0}
+#toolWork.builder5 .list5 .row5 button{margin-top:0}
+#toolWork.builder5 .list5 .row5 .row5{min-width:140px}
+#toolWork .controls5>label.row5{grid-column:auto}
+#toolWork.running5 .controls5{margin-top:10px}
+#toolWork.running5 .controls5 label{min-height:35px}
+#toolWork.running5 .controls5 .row5 button{margin:0}
+#toolWork.running5 .card5{margin:12px 0}
+.string5 span.lit{position:relative;background:none}
+.string5 span.lit:before{content:'';position:absolute;top:0;bottom:0;left:44%;width:22%;background:var(--accent)}
+.string5:first-child span.lit:before{border-radius:7px 7px 0 0}
+.string5:nth-child(6) span.lit:before{border-radius:0 0 7px 7px}
+.builder5 h3:has(button){display:flex;align-items:center;justify-content:space-between}
+#toolWork .transport5 button:first-child::before{content:"";display:inline-block;background:currentColor;width:14px;height:15px;clip-path:polygon(0 0,100% 50%,0 100%);margin-right:8px}
+#toolWork.running5 .transport5 .go[data-pausing=true]::before{clip-path:none;background:linear-gradient(90deg,currentColor 35%,transparent 35% 65%,currentColor 65%)}
+#toolWork.running5 .extra5{margin-top:5px}
+#toolWork.running5 .extra5 summary{padding:4px 0}
+#toolWork .row5 button.grip5{font-size:20px}
+#toolWork #head5 .row5 button{font-weight:650}
+#tToggle.stop{background:var(--accent);color:#111}
+#toolWork .chips.converted5{max-height:240px;overflow:auto}
+#toolWork .more5 .box5 p{max-height:140px;overflow:auto}
+@media(max-width:355px){
+#toolWork.builder5 .list5>.row5{gap:1px}
+#toolWork .controls5 label{font-size:13px}
+#toolWork .builder5 h3{font-size:16px}
+.builder5 .chips button{font-size:12px}
+#toolWork .row5 strong{font-size:13px}
+#toolWork h2{font-size:21px}
+#head5>button{font-size:13px}
+}
+@media(max-height:715px){
+.running5 .meta5{display:none}
+#toolWork.running5 h2{margin:0 0 3px}
+#toolWork.running5 .card5{margin:6px 0;padding:8px}
+}
+</style></body>
 </html>
