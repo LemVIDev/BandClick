@@ -593,6 +593,27 @@ body.onstage { overflow: hidden; }
 </section>
 
 <style>
+.scalePractice{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin:10px 0}
+.practiceTitle,.scaleBeats,.scaleControls,#toolWork .scaleGuide,#toolWork .scaleControls label{display:flex;align-items:center;gap:8px}
+.practiceTitle{justify-content:space-between;font-size:16px}
+.scaleBeats{gap:5px}
+.scaleBeats span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font:600 13px var(--numbers);background:#343632;color:#c2c5ba}
+.scaleBeats span:first-child{box-shadow:inset 0 0 0 1px var(--accent)}
+.scaleBeats .onBeat{background:var(--accent);color:#131510}
+.scaleControls{margin-top:12px;gap:6px}
+#toolWork .scaleControls label{margin:0;flex:1;justify-content:center;gap:4px;font-size:12px;font-weight:600}
+#toolWork .scaleControls input{width:3.2ch;appearance:textfield;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font:700 24px var(--numbers);text-align:center}
+.scaleControls input::-webkit-inner-spin-button{appearance:none}
+#toolWork .scaleControls button{height:44px;min-height:44px;min-width:44px;padding:0;margin:0;font-size:22px;touch-action:manipulation}
+#toolWork #scaleStart{background:var(--accent);color:var(--accent-ink);font-size:16px;width:30%}
+#toolWork #scaleStart[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+#toolWork .scaleGuide{font-size:14px;margin:11px 0 3px;color:var(--text)}
+#toolWork .scaleGuide input{width:42px;height:26px;accent-color:var(--accent);margin:0}
+#toolWork .scaleHelp{margin:0;font-size:13px}
+#toolWork .guided circle{fill:#69e4d0;stroke:white}
+#toolWork .guided text{fill:#101310}
+#toolWork .piano span.guided{background:#69e4d0}
+@media(max-width:350px){.scalePractice{padding:12px 9px}.scaleControls{gap:4px}#toolWork .scaleControls label{flex-direction:column;gap:0;line-height:1}}
 #toolWork:has(.composer){padding:0;background:none;border:0;margin-top:0}
 .composer .chordTop{display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
 #toolWork .chordTop button{padding:0 4px;min-height:38px;margin:0;color:var(--accent);font-size:14px;background:none}
@@ -14744,6 +14765,116 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     for(const n of items)s.add(new Option(n,n))
     s.onchange=cb;l.append(s);parent.append(l);return s
   }
+  // The scale practice transport is local. Only its own sources are stopped.
+  const scalePrefs={bpm:80,guide:false}
+  let stopPractice=()=>{}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPractice()})
+  window.addEventListener('pagehide',()=>stopPractice())
+  function practicePanel(parent,notes,names,preview){
+    const box=node2('div','','scalePractice')
+    parent.append(box)
+    put(box,`<div class="practiceTitle"><strong>Metronome</strong><div class="scaleBeats" aria-label="Four beats per bar"><span>1</span><span>2</span><span>3</span><span>4</span></div></div>
+      <div class="scaleControls">
+        <button type="button" aria-label="Decrease practice tempo">−</button>
+        <label><input id="scaleBpm" aria-label="Scale tempo in BPM" type="number" inputmode="numeric" min="20" max="400" step="1"> BPM</label>
+        <button type="button" aria-label="Increase practice tempo">+</button>
+        <button type="button" id="scaleStart">Start</button>
+      </div>
+      <label class="scaleGuide"><input type="checkbox" id="scaleGuide"> Play scale with click</label>
+      <small class="scaleHelp"></small>`)
+    const [minus,plus,start]=box.querySelectorAll('button')
+    const [input,guide]=box.querySelectorAll('input')
+    const lights=box.querySelectorAll('.scaleBeats span'),help=box.querySelector('small')
+    const pending=[],sources=new Set()
+    let timer=null,frame,beat,next,last,guideStart,position
+    function tempo(value,commit=true){
+      if(value!==''&&Number.isFinite(+value)&&(commit||(+value>=20&&+value<=400))){
+        scalePrefs.bpm=Math.max(20,Math.min(400,Math.round(+value)))
+        if(timer!==null&&last!=null)next=Math.max(ctx.currentTime+.015,last+60/scalePrefs.bpm)
+      }
+      if(commit)input.value=scalePrefs.bpm
+      minus.disabled=scalePrefs.bpm===20;plus.disabled=scalePrefs.bpm===400
+    }
+    tempo(scalePrefs.bpm)
+    input.oninput=()=>tempo(input.value,false)
+    input.onchange=()=>tempo(input.value)
+    input.onblur=()=>tempo(input.value)
+    minus.onclick=()=>tempo(scalePrefs.bpm-1)
+    plus.onclick=()=>tempo(scalePrefs.bpm+1)
+    guide.checked=scalePrefs.guide
+    function describe(){
+      help.textContent=guide.checked?'Four clicks, then one note per beat, up and down.':'Beat 1 is accented. Play at your own pace.'
+    }
+    describe()
+    guide.onchange=()=>{
+      scalePrefs.guide=guide.checked
+      if(timer!==null)guideStart=beat+4
+      describe()
+    }
+    function sound(at,hz,duration,gain,wave){
+      const osc=ctx.createOscillator(),env=ctx.createGain()
+      osc.type=wave;osc.frequency.value=hz
+      env.gain.setValueAtTime(0,at)
+      env.gain.linearRampToValueAtTime(gain,at+.004)
+      if(wave==='triangle')env.gain.exponentialRampToValueAtTime(gain*.55,at+Math.min(.18,duration*.55))
+      env.gain.exponentialRampToValueAtTime(.0001,at+duration)
+      osc.connect(env).connect(ctx.destination)
+      sources.add(osc)
+      osc.onended=()=>{sources.delete(osc);osc.disconnect();env.disconnect()}
+      osc.start(at);osc.stop(at+duration+.005)
+    }
+    function schedulePractice(){
+      if(typeof play!=='undefined'&&play){stop();help.textContent='Practice paused for playback.';return}
+      const now=ctx.currentTime,step=60/scalePrefs.bpm
+      // Skip missed beats after a stall instead of playing them in a burst.
+      if(next<now-.01){
+        const missed=Math.ceil((now-next)/step)
+        next+=missed*step;beat+=missed
+      }
+      while(next<=now+.09){
+        const accent=beat%4===0
+        sound(next,accent?1560:1030,.055,accent ? .38 : .24,'sine')
+        let index=-1
+        if(guide.checked&&beat>=guideStart){
+          const pos=(beat-guideStart)%(2*notes.length)
+          index=pos>notes.length?2*notes.length-pos:pos
+          const midi=48+(index===notes.length?notes[0]+12:notes[index])
+          sound(next,Pitch.midiToFreq(midi,settings.tuner.a4),Math.min(.95,step*.94),.43,'triangle')
+        }
+        pending.push({at:next,beat,index});last=next;beat++;next+=step
+      }
+    }
+    function paint(){
+      while(pending.length&&pending[0].at<=ctx.currentTime){
+        const event=pending.shift()
+        lights.forEach((e,i)=>e.classList.toggle('onBeat',i===event.beat%4))
+        position=event.index<0?-1:event.index%notes.length
+        const pc=position<0?-1:notes[position]%12
+        for(const dot of parent.querySelectorAll('[data-midi]'))dot.classList.toggle('guided',+dot.dataset.midi%12===pc)
+        for(const [i,key] of parent.querySelectorAll('.piano span').entries())key.classList.toggle('guided',pc===i)
+        if(guide.checked)help.textContent=position<0?'Count in · '+Math.max(1,guideStart-event.beat):'Play '+names[position]+' · '+(event.index===notes.length?'Octave':"Degree "+(position+1))
+      }
+      frame=requestAnimationFrame(paint)
+    }
+    function stop(){
+      clearInterval(timer);timer=null;cancelAnimationFrame(frame);pending.length=0
+      for(const o of sources)o.stop()
+      sources.clear()
+      lights.forEach(e=>e.classList.remove('onBeat'))
+      parent.querySelectorAll('.guided').forEach(e=>e.classList.remove('guided'))
+      start.textContent='Start';start.setAttribute('aria-pressed','false')
+      preview.disabled=false;describe()
+    }
+    stopPractice=stop
+    start.onclick=()=>{
+      if(timer!==null)return stop()
+      if(typeof play!=='undefined'&&play){help.textContent='Stop playback on Play before starting practice.';return}
+      ensureAudio();hushLesson()
+      beat=0;guideStart=4;last=null;next=ctx.currentTime+.05
+      start.textContent='Stop';start.setAttribute('aria-pressed','true');preview.disabled=true
+      describe();timer=setInterval(schedulePractice,25);schedulePractice();paint()
+    }
+  }
   function theory(parent,scale){
     const types=scale?scaleTypes:Object.fromEntries(labTypes.map(t=>[chordTitle(t),t.ivs]))
     const fromWheel=!scale&&labState.fromWheel
@@ -14760,7 +14891,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     instrument.selectedIndex=labState.instrument;root.selectedIndex=labState[rootKey];type.selectedIndex=labState[typeKey]
     const result=node2('div');parent.append(result)
     function draw(){
-      hushLesson()
+      stopPractice();hushLesson()
       labState.instrument=instrument.selectedIndex;labState[rootKey]=root.selectedIndex;labState[typeKey]=type.selectedIndex
       result.replaceChildren()
       const r=root.selectedIndex,t=labTypes[type.selectedIndex],ivs=types[type.value]
@@ -14776,8 +14907,9 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       })
       const header=node2('div','','labHear')
       header.append(node2('div',names.join(' · ')))
-      act(header,scale?'▷ Scale':'▷ Chord',()=>hearLesson((scale?[...notes,r+12]:notes).map(n=>48+n),scale?.32:.035))
+      const preview=act(header,scale?'▷ Scale':'▷ Chord',()=>hearLesson((scale?[...notes,r+12]:notes).map(n=>48+n),scale?.32:.035))
       result.append(header)
+      if(scale)practicePanel(result,notes,names,preview)
       const board=node2('div','','piano')
       if(strings.length){
         if(!scale&&instrument.value==='Guitar')guitarShapes(result,r,t)
@@ -14927,7 +15059,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     }
   }
   function toolsHome(){
-    hushLesson();cancelAnalysis();stopTuner()
+    stopPractice();stopPractice=()=>{};hushLesson();cancelAnalysis();stopTuner()
     $('toolWork').hidden=$('toolReturn').hidden=true;$('toolMenu').hidden=false
     toolTab.append(originalTuner);originalTuner.hidden=true
   }
@@ -15434,6 +15566,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   if(!androidBuild)for(let i=lessons.length-1;i>=0;i--)if(['#localBind','#hostActions','#joinIP'].includes(lessons[i].target))lessons.splice(i,1)
   chapter('Tools','tools',[
     ['#toolTiles button:nth-child(2)','Find a tool','Tap Tuner or open the BPM and key detector to listen or analyze a recording. Check estimates by ear.'],
+    ['#toolTiles button:nth-child(4)','Practice a scale','Open Scale library and tap Start for a steady click. Enable Play scale with click to hear one note per beat after four clicks.'],
     ['#toolTiles button:nth-child(3)','Explore notes','Find chord shapes, scales and reference tones, transpose chords, try capo positions or explore neighboring keys.']
   ])
   chapter('Performance','play',[
