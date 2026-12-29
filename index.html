@@ -15838,6 +15838,33 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     b.setAttribute('aria-label','Help for '+topics5[i])
     if(!i)act(h,'⛶',()=>toolTab.classList.toggle('full5'),'info5').setAttribute('aria-label','Toggle fullscreen')
   }
+  function welcome5(){
+    const d=node2('dialog','','welcome5')
+    d.setAttribute('aria-label','Welcome to BandClick')
+    const hero=node2('div','','welcomeHero')
+    const mark=node2('div','','welcomeMark')
+    mark.setAttribute('aria-hidden','true')
+    ;[20,52,84,40,64,22].forEach((height,i)=>{
+      const bar=node2('i')
+      bar.style.height=height+'%'
+      bar.style.animationDelay=i*65+'ms'
+      mark.append(bar)
+    })
+    hero.append(mark,node2('span','Welcome to'),node2('h1','BandClick'),node2('p','One band. One click.'))
+    const choices=node2('div','','welcomeChoices')
+    choices.append(node2('strong','Want a quick tour?'),node2('p','3 short videos · 1 min 43 sec'))
+    function dismiss(){
+      store.set('bc.tourDone',true)
+      d.close()
+    }
+    act(choices,'Show me how',()=>{dismiss();intro5()},'go')
+    act(choices,'Skip for now',dismiss)
+    d.append(hero,choices)
+    d.oncancel=dismiss
+    d.onclose=()=>d.remove()
+    document.body.append(d)
+    d.showModal()
+  }
   function intro5(i=0){
     const titles=['Host a session','Make a song click track','Import a Google screenshot']
     const steps=[
@@ -15958,7 +15985,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   },'wide')
   act(about5,'Backup & restore',backup5,'wide')
   act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC5 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
-  if(!store.get('bc.tourDone',false))intro5()
+  if(!store.get('bc.tourDone',false))welcome5()
   window.back5=()=>{
     if(!prefs5.hidden){back5.click();return true}
     if(toolTab.classList.contains('on')&&!$('toolWork').hidden){toolsHome();return true}
@@ -16407,6 +16434,38 @@ body.left5 :is(.labNeck svg,.labShapes svg,.capo5),body.left5 :is(.labNeck,.labS
 .running5 .meta5{display:none}
 #toolWork.running5 h2{margin:0 0 3px}
 #toolWork.running5 .card5{margin:6px 0;padding:8px}
+}
+dialog.welcome5{
+  margin:auto;border:0;border-radius:0;padding:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;
+  color:#f8faf3;text-align:center;background:radial-gradient(ellipse at 50% 31%,#243417,transparent 56%),#0b0e0a
+}
+.welcome5::backdrop{background:#0b0e0a}
+.welcome5[open]{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(27px,8dvh,80px);padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.welcomeHero{position:relative;isolation:isolate;animation:bcLift 1.95s both}
+.welcomeHero:before,.welcomeHero:after{content:"";position:absolute;z-index:-1;left:50%;top:20%;width:min(98vw,540px);aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#c7ff5030 0 1px,transparent 1px 34px);mask-image:radial-gradient(black,transparent 70%);transform:translate(-50%,-50%)}
+.welcomeHero:after{animation:bcRipple 1.65s ease-out both}
+.welcomeMark{display:flex;align-items:center;justify-content:center;gap:6px;height:clamp(62px,13dvh,110px);margin:0 auto 17px}
+.welcomeMark i{display:block;width:9px;background:#c8ff55;border-radius:10px;animation:bcPulse 1.15s both}
+.welcomeHero span{display:block;font-size:17px;color:#e0e6db;animation:bcAppear .42s .32s both}
+.welcomeHero h1{font:800 clamp(46px,14vw,74px)/1.1 'DM Sans',sans-serif;letter-spacing:-.065em;margin:2px 0 10px;animation:bcAppear .48s .42s both}
+.welcomeHero p{margin:0;color:#c8ff55;font-size:19px;font-weight:650;animation:bcAppear .45s .83s both}
+.welcomeChoices{width:min(100%,340px);animation:bcAppear .4s 1.65s both}
+.welcomeChoices strong{font-size:22px}
+.welcomeChoices p{margin:5px 0 22px;font-size:15px;color:#b8beb2}
+.welcomeChoices button{display:block;width:100%;font-size:17px;min-height:52px}
+.welcomeChoices button:last-child{background:transparent;border:0;color:#d8ddcf;margin-top:4px}
+@keyframes bcPulse{0%{opacity:0;transform:scaleY(.08)}35%{opacity:1;transform:scaleY(1.14)}62%{transform:scaleY(.36)}100%{transform:scaleY(1)}}
+@keyframes bcAppear{from{visibility:hidden;opacity:0;transform:translateY(12px)}to{visibility:visible;opacity:1;transform:none}}
+@keyframes bcRipple{from{transform:translate(-50%,-50%) scale(.25)}to{opacity:0;transform:translate(-50%,-50%) scale(1.65)}}
+@keyframes bcLift{0%,72%{transform:translateY(min(15dvh,122px))}100%{transform:none}}
+@media(orientation:landscape) and (max-height:520px){
+ .welcome5[open]{flex-direction:row;gap:6vw}
+ .welcomeHero{animation:none}
+ .welcomeChoices{width:40vw}
+ .welcomeHero h1{font-size:7vw}
+}
+@media(prefers-reduced-motion:reduce){
+ .welcome5 *, .welcomeHero:after{animation:none!important}
 }
 </style></body>
 </html>
