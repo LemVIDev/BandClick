@@ -15858,7 +15858,12 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       d.close()
     }
     act(choices,'Show me how',()=>{dismiss();intro5()},'go')
-    act(choices,'Skip for now',dismiss)
+    const skip=act(choices,'Skip for now',dismiss)
+    const note=node2('small','You can watch later in Settings.')
+    note.id='welcomeReplayHint'
+    note.append(node2('span','Help & about → Replay tutorial'))
+    skip.setAttribute('aria-describedby',note.id)
+    choices.append(note)
     d.append(hero,choices)
     d.oncancel=dismiss
     d.onclose=()=>d.remove()
@@ -16453,7 +16458,7 @@ dialog.welcome5{
 .welcomeChoices strong{font-size:22px}
 .welcomeChoices p{margin:5px 0 22px;font-size:15px;color:#b8beb2}
 .welcomeChoices button{display:block;width:100%;font-size:17px;min-height:52px}
-.welcomeChoices button:last-child{background:transparent;border:0;color:#d8ddcf;margin-top:4px}
+.welcomeChoices button:last-of-type{background:transparent;border:0;color:#d8ddcf;margin-top:4px}
 @keyframes bcPulse{0%{opacity:0;transform:scaleY(.08)}35%{opacity:1;transform:scaleY(1.14)}62%{transform:scaleY(.36)}100%{transform:scaleY(1)}}
 @keyframes bcAppear{from{visibility:hidden;opacity:0;transform:translateY(12px)}to{visibility:visible;opacity:1;transform:none}}
 @keyframes bcRipple{from{transform:translate(-50%,-50%) scale(.25)}to{opacity:0;transform:translate(-50%,-50%) scale(1.65)}}
@@ -16467,5 +16472,8 @@ dialog.welcome5{
 @media(prefers-reduced-motion:reduce){
  .welcome5 *, .welcomeHero:after{animation:none!important}
 }
+
+#welcomeReplayHint{display:block;margin-top:5px;color:#bbc1b6;font-size:14px;line-height:1.5}
+#welcomeReplayHint span{display:block;color:#e3eadc;font-weight:600}
 </style></body>
 </html>
