@@ -12596,6 +12596,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if(finderPanel.open)window.scrollTo(0,0)
   })
   find.append(finderPanel.querySelector('svg').cloneNode(true))
+  function choosePartName(add) {
+    const panel=el('dialog',{class:'editorMenu partPicker','aria-label':'Add part'})
+    const grid=el('div',{class:'partChoices'})
+    function pick(name){
+      panel.close()
+      add(name)
+    }
+    const names=['Intro','Verse','Pre-chorus','Chorus','Post-chorus','Bridge','Instrumental','Solo','Interlude','Break','Breakdown','Refrain','Tag','Hook','Ending','Outro']
+    for(const name of names) grid.append(cmd(name,name,()=>pick(name)))
+    const other=cmd('Other — type a name','Other — type a name',()=>pick(''))
+    other.className='go'
+    panel.append(el('h2',{text:'Add part'}),grid,other,cmd('Cancel','Cancel',()=>panel.close()))
+    panel.onclose=()=>panel.remove()
+    document.body.append(panel)
+    panel.showModal()
+  }
   const songMenu=el('dialog',{class:'editorMenu','aria-label':'Song options'})
   const toolbar=$('newSong').parentElement
   songMenu.append(toolbar)
@@ -12809,10 +12825,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       markDirty()
       refresh()
     }
-    const addPart=cmd('Add part','+',()=>{
-      song.sections.push({name:'New part',bars:+song.sections.at(-1).bars||4})
-      redraw(song.sections.length-1).querySelector('input').select()
-    })
+    const addPart=cmd('Add part','+',()=>choosePartName(name=>{
+      song.sections.push({name,bars:+song.sections.at(-1).bars||4})
+      const row=redraw(song.sections.length-1)
+      const field=row.querySelector(name?'input[type=number]':'input[type=text]')
+      field.focus()
+      field.select()
+    }))
     box.append(el('div',{class:'partsHeading'},[el('strong',{text:'Parts'}),total,addPart]),scale,strip,parts)
     song.sections.forEach(part=>{
       const label=bind(el('input',{type:'text','aria-label':'Part name',placeholder:'Part name'}),part,'name',false)
@@ -13022,7 +13041,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     enableSectionDrag(grip,row,(from,to)=>moveRow(rows,from,to))
     return label;
   }
-  $('addAnswerRow').onclick = () => { addRow('', null).focus(); updateTotal(); };
+  $('addAnswerRow').onclick = () => choosePartName(name=>{
+    const label=addRow(name,null)
+    const field=name ? label.nextElementSibling : label
+    field.focus()
+    updateTotal()
+  });
   answer.addEventListener('input', () => { $('answerError').textContent = ''; updateTotal(); });
   function showAnswer(data, status) {
     const { tempos = [], meters = [], counts = [] } = data;
@@ -16987,6 +17011,9 @@ body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLi
 .liftedPart .partLine button,.liftedPart .sectionGrip{cursor:grabbing}
 @media(prefers-reduced-motion:reduce){.sortingParts>div{transition:none}}
 .editorMenu{width:min(100%,420px);max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:18px}
+.editorMenu.partPicker{max-height:85dvh;overflow:auto}
+.partChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.editorMenu .partChoices button{background:var(--surface-2);padding:0 8px;font-size:15px}
 .editorMenu .toolbar{display:block}
 .editorMenu button{display:block;width:100%;margin:0!important;min-height:48px;text-align:left;font-size:16px;background:none;padding:0 12px}
 .editorMenu button.go{color:var(--accent)}
