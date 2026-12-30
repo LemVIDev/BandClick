@@ -30,6 +30,8 @@ targets:
       path: BandClick/Info.plist
       properties:
         CFBundleDisplayName: BandClick
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIBackgroundModes: [audio]

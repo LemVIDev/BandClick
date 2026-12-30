@@ -25,6 +25,7 @@ for n in {1..60}; do
 done
 cat "$docs/tabs.txt"
 cp "$docs"/Tab*.png .
+test -s TabStage.png
 python3 - "$docs/tabs.txt" <<'PY'
 import json, sys
 tabs = [json.loads(line) for line in open(sys.argv[1])]

@@ -27,6 +27,14 @@ extension BandClickController {
                     let image = try await webView.takeSnapshot(configuration:nil)
                     try image.pngData()?.write(to:docs.appendingPathComponent("Tab"+name+".png"))
                 }
+                _ = try await webView.evaluateJavaScript("document.querySelector('[data-tab=play]').click();document.getElementById('playBtn').click(); true")
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+                let active = try await webView.evaluateJavaScript("document.body.classList.contains('onstage')")
+                if (active as? Bool) == true && UIApplication.shared.isIdleTimerDisabled {
+                    let stage = try await webView.takeSnapshot(configuration:nil)
+                    try stage.pngData()?.write(to:docs.appendingPathComponent("TabStage.png"))
+                }
+                _ = try await webView.evaluateJavaScript("document.getElementById('playBtn').click(); true")
             } catch { log += "Error: "+error.localizedDescription }
             try? log.write(to:docs.appendingPathComponent("tabs.txt"),atomically:true,encoding:.utf8)
         }
