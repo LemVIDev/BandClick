@@ -15853,7 +15853,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     render()
   }
   const earLevels5={
-    Beginner:{ids:['maj','min','sus2','sus4'],tip:'Listen for major, minor, sus2 and sus4 chords.'},
+    Beginner:{ids:['maj','min'],tip:'Listen for major and minor chords.'},
     Intermediate:{ids:['maj','min','dim','aug','sus2','sus4'],tip:'Compare major, minor, diminished, augmented and suspended chords.'},
     Advanced:{ids:['maj','min','dim','aug','sus2','sus4','maj7','7','m7','dim7'],tip:'Ten chord types, including four kinds of seventh chord.'},
     Expert:{tip:'All 14 chord types, including sixths, add9 and half-diminished chords.'}
@@ -15879,13 +15879,15 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     return targets.slice(0,10).map((answer,i)=>{
       const root=chords?roots[i]:answer
       const options=shuffled(pool.filter(t=>t!==answer)).slice(0,3)
-      const choiceRoots=new Map([[answer,root]])
       if(chords){
+        // Beginner pairs each quality with two different roots.
+        if(pool.length===2)options.push(...pool)
         const available=shuffled(roots.filter(r=>r!==root))
-        for(const option of options)choiceRoots.set(option,available.pop())
+        answer={...answer,root}
+        for(let j=0;j<options.length;j++)options[j]={...options[j],root:available.pop()}
       }
       const notes=chords?answer.ivs.map(v=>48+root+v):[60+root]
-      return {root,answer,notes,choiceRoots,choices:shuffled([answer,...options])}
+      return {root,answer,notes,choices:shuffled([answer,...options])}
     })
   }
   function ear5(p){
@@ -15916,7 +15918,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       function show(){
         const game=sessions.get(key)
         const q=game.deck[game.index]
-        const title=t=>chords?note2(q.choiceRoots.get(t))+t.sym:note2(t)
+        const title=t=>chords?note2(t.root)+t.sym:note2(t)
         const listen=()=>hearLesson(q.notes,0)
         box.replaceChildren(node2('strong',(chords?'Chord':'Note')+' recognition · '+(game.index+1)+' / '+game.deck.length))
         act(box,'▶︎ Listen again',listen,'wide go')

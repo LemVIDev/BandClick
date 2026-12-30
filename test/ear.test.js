@@ -9,7 +9,7 @@ for(const chords of [false,true]){
     for(let n=0;n<100;n++){
       const quiz=deck(chords,types)
       assert.equal(quiz.length,10)
-      assert.equal(new Set(quiz.map(q=>q.answer)).size,10)
+      assert.equal(new Set(quiz.map(q=>chords?q.answer.id:q.answer)).size,10)
       for(const q of quiz){
         assert.equal(q.choices.length,4)
         assert.equal(new Set(q.choices).size,4)
@@ -29,8 +29,9 @@ test('difficulty limits targets and choices without repeating a root',()=>{
       assert.equal(q.choices.length,4)
       assert.equal(new Set(q.choices).size,4)
       assert.ok(q.choices.includes(q.answer))
-      assert.equal(q.choiceRoots.get(q.answer),q.root)
-      const roots=q.choices.map(t=>q.choiceRoots.get(t))
+      if(level===levels.Beginner)assert.deepEqual(Array.from(q.choices,t=>t.id).sort(),['maj','maj','min','min'])
+      assert.equal(q.answer.root,q.root)
+      const roots=q.choices.map(t=>t.root)
       assert.equal(new Set(roots).size,4)
       assert.ok(roots.every(r=>Number.isInteger(r) && r>=0 && r<12))
       assert.ok(q.choices.every(t=>!level.ids || level.ids.includes(t.id)))
