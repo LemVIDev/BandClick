@@ -254,7 +254,7 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
     ensureAudio() {}, setPlayingUI() {}, prepareStage() {}, showStage() {}, navigator:{}
   };
   vm.runInNewContext(audioCode + '\nprepareVoices();',env);
-  const clips = Object.fromEntries(Object.entries(JSON.parse(data)).map(([name,str]) => [Buffer.from(str,'base64').length/2,name]));
+  const clipKey=vm.runInNewContext('buffer => Array.from(clips).find(([,clip])=>clip===buffer)?.[0]',env);
   function exercise(bpm, name, loop, plain, interrupt = false) {
     events.length = 0;
     const song = { bpm, beats:4, den:4, plain, sections:[{ name, bars:2 }] };
@@ -273,18 +273,18 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
     // Names are queued ahead of clicks. Compare actual playback times.
     const voices = events.filter(e => e.kind === 'voice').sort((a,b)=>a.at-b.at);
     for (const v of voices) {
-      if (/^(?:fast)?[123]$|^go$/.test(clips[v.buffer.length])) {
+      if (/^(?:fast)?[123]$|^go$/.test(clipKey(v.buffer))) {
         assert.ok(events.some(e => e.kind === 'click' && e.at === v.at), 'same start time');
       }
     }
     for (let i=1; i<voices.length; i++) assert.ok(voices[i].at >= voices[i-1].end, 'voices never overlap');
     env.stopPlayback(true);
     assert.ok(events.every(e => e.disconnected));
-    return voices.filter(v => v.at <= finish + 0.001).map(v => clips[v.buffer.length]);
+    return voices.filter(v => v.at <= finish + 0.001).map(v => clipKey(v.buffer));
   }
-  assert.deepEqual(exercise(60,'Verse 1',false,false), ['ord1','verse','in','3','2','1']);
+  assert.deepEqual(exercise(60,'Verse 1',false,false), ['cue:verse:1','3','2','1']);
   assert.deepEqual(exercise(60,'Chorus 2',false,false), ['cue:chorus:2','3','2','1']);
-  assert.deepEqual(exercise(180,'Ad lib',true,false), ['next','in','fast3','fast2','fast1','next','in','fast3','fast2','fast1']);
+  assert.deepEqual(exercise(180,'Ad lib',true,false), ['cue:next:0','fast3','fast2','fast1','cue:next:0','fast3','fast2','fast1']);
   assert.deepEqual(exercise(120,'Metronome',false,true), ['3','2','1','go']);
   exercise(120,'Chorus',true,false,true);
   settings.voice = false;
@@ -434,4 +434,31 @@ test('preset numbers follow the highest suffix without changing existing parts',
   assert.equal(T.nextPartName('Chorus',['Chorus 3','Chorus 1','Post-chorus 5']),'Chorus 4')
   assert.equal(T.nextPartName('Pre-chorus',['Pre Chorus 2']),'Pre-chorus 3')
   assert.equal(T.nextPartName('', ['Verse']),'')
+})
+test('all preset cues play as single buffers across voice switches and repeated parts',()=>{
+  const audioCode=page.slice(page.indexOf('  const SOUNDS ='),page.indexOf('  /* ---------------- UI during playback'))
+  const ctx={createBuffer(_,length,sr){
+    const samples=new Float32Array(length)
+    return {length,duration:length/sr,getChannelData:()=>samples}
+  }}
+  let voiceIndex
+  const env={ctx,T,atob,store:{get:()=>({voiceIndex})},$:id=>({textContent:page.split('id="'+id+'">')[1].split('</script>')[0]})}
+  vm.runInNewContext(audioCode,env)
+  const get=vm.runInNewContext('key=>clips.get(key)',env)
+  const names=JSON.parse(page.match(/const names=(\['Intro','Verse'.*?\])/)[1].replaceAll("'",'"'))
+  assert.equal(names.length,16)
+  let previous
+  for(voiceIndex of [4,3,0]){
+    env.prepareVoices()
+    for (const name of names) for(let n=0;n<=8;n++){
+      const cue=env.announcement(name+(n?' '+n:''))
+      assert.equal(cue.length,1)
+      assert.equal(cue[0],voiceIndex===4 && name==='Refrain' ? 'cue:next:0' : 'cue:'+T.voicePart(name)+':'+n)
+      const samples=get(cue[0]).getChannelData(0)
+      assert.ok(samples.some(x=>Math.abs(x)>.1))
+      assert.ok(samples.every(x=>Math.abs(x)<=1))
+    }
+    assert.notEqual(previous,get('cue:verse:2'))
+    previous=get('cue:verse:2')
+  }
 })
