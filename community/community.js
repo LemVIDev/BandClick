@@ -96,7 +96,7 @@ const recordUse = (() => {
     parts:'M3 6h18M3 12h13M3 18h8',lists:'M3 5h15M3 10h10M3 15h7m8-3v9m-4-4h8',
     link:'M10 14l4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m2-4 3-3a4 4 0 0 0-6-6l-3 3',
     star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
-    edit:'M4 16 17 3l4 4L8 20l-5 1Z',flag:'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
+    edit:'M4 16 17 3l4 4L8 20l-5 1Z',
     remove:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'
   }
@@ -555,10 +555,6 @@ const recordUse = (() => {
               const choices=[1,2,3,4,5].map(n=>[String(n),n+' ★'])
               const rating=(await sheet('Rate song','Save rating',[['rating','Stars',choices,String(me?.rating||'')]],t.title))?.rating
               if(/^[1-5]$/.test(rating))return react({rating:+rating})
-            })
-            item('flag','Report',async()=>{
-              const reason=(await sheet('Report song','Send report',[['reason','What needs correcting?',500,'',true]],t.title))?.reason
-              if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));notify('Report submitted')}
             })
             if(user){
               const pick=add(panel,'select','')

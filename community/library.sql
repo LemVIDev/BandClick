@@ -4,12 +4,11 @@ create table bc_lists(id uuid primary key default gen_random_uuid(), owner uuid 
 create table bc_tracks(id uuid primary key default gen_random_uuid(), owner uuid not null default auth.uid() references auth.users on delete cascade, title text not null check(length(title) between 1 and 120), artist text not null check(length(artist)<=120), listed boolean not null default true, description text not null default '' check(length(description)<=500), score jsonb not null check(jsonb_typeof(score)='object' and length(score::text)<64000), created timestamptz default now());
 create table bc_entries(list uuid references bc_lists on delete cascade, track uuid references bc_tracks on delete cascade, added timestamptz default now(), primary key(list,track));
 create table bc_feedback(track uuid references bc_tracks on delete cascade, owner uuid default auth.uid() references auth.users on delete cascade, rating int check(rating between 1 and 5), favorite boolean default false, used timestamptz, primary key(track,owner));
-create table bc_reports(track uuid references bc_tracks on delete cascade, owner uuid default auth.uid() references auth.users on delete cascade, reason text not null check(length(reason) between 1 and 500), primary key(track,owner));
 create table bc_verified(track uuid primary key references bc_tracks on delete cascade);
 do $$
 declare t text;
 begin
-foreach t in array array['bc_profiles','bc_lists','bc_tracks','bc_entries','bc_feedback','bc_reports','bc_verified'] loop
+foreach t in array array['bc_profiles','bc_lists','bc_tracks','bc_entries','bc_feedback','bc_verified'] loop
  execute format('alter table %I enable row level security',t);
  execute format('revoke all on %I from anon,authenticated,public',t);
  execute format('grant select on %I to anon,authenticated',t);
@@ -27,7 +26,6 @@ create policy manage on bc_tracks for all using(owner=auth.uid());
 create policy browse on bc_entries for select using(exists(select from bc_lists where id=list) and exists(select from bc_tracks where id=track));
 create policy manage on bc_entries for all using(exists(select from bc_lists where id=list and owner=auth.uid())) with check(exists(select from bc_lists where id=list and owner=auth.uid()) and exists(select from bc_tracks where id=track and listed));
 create policy manage on bc_feedback for all using(owner=auth.uid()) with check(owner=auth.uid() and exists(select from bc_tracks where id=track));
-create policy submit on bc_reports for insert with check(owner=auth.uid() and exists(select from bc_tracks where id=track));
 create policy browse on bc_verified for select using(exists(select from bc_tracks where id=track));
 create function bc_stamp() returns trigger language plpgsql set search_path='' as $$
 begin
@@ -53,5 +51,4 @@ create index bc_tracks_owner on bc_tracks(owner);
 create index bc_lists_owner on bc_lists(owner);
 create index bc_entries_track on bc_entries(track);
 create index bc_feedback_owner on bc_feedback(owner);
-create index bc_reports_owner on bc_reports(owner);
 commit;

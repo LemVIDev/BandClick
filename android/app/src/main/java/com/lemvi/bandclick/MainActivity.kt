@@ -14,6 +14,7 @@ private const val HOME = "https://bandclick-rwdl.onrender.com/"
 private const val MEDIA = 1
 private const val IMAGE = 2
 private const val BACKUP = 3
+private const val WIFI_NAME = 4
 
 @Suppress("DEPRECATION")
 class MainActivity : Activity() {
@@ -40,6 +41,32 @@ class MainActivity : Activity() {
         .flatMap { it.inetAddresses.toList() }
         .filter { it is java.net.Inet4Address && it.isSiteLocalAddress }
         .mapNotNull { it.hostAddress }.distinct()
+
+    // Match the SSID to its Wi-Fi address, never to a concurrent hotspot.
+    private fun reportNetworks(requested: Boolean = false) {
+        val ips = runCatching { interfaces() }.getOrDefault(emptyList())
+        val allowed = checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED
+        val info = org.json.JSONObject().put("ips", org.json.JSONArray(ips))
+            .put("allowed", allowed).put("requested", requested)
+        runCatching {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            val wifi = cm.allNetworks.filter {
+                cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+            }.flatMap { cm.getLinkProperties(it)?.linkAddresses.orEmpty() }
+                .mapNotNull { it.address.hostAddress }.filter { it in ips }
+            info.put("wifi", org.json.JSONArray(wifi))
+            if (allowed && wifi.isNotEmpty()) {
+                val manager = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+                val connection = manager.connectionInfo
+                val address = android.text.format.Formatter.formatIpAddress(connection.ipAddress)
+                val name = connection.ssid?.removeSurrounding("\"")
+                if (address in wifi && !name.isNullOrBlank() && name != android.net.wifi.WifiManager.UNKNOWN_SSID) {
+                    info.put("ssid", name).put("address", address)
+                }
+            }
+        }
+        port?.postMessage(WebMessage("0|networks|$info"))
+    }
 
     // Prefer the on-link Wi-Fi route even when Android keeps mobile data as default.
     private fun wifiSocket(address: java.net.InetAddress): java.net.Socket {
@@ -101,9 +128,10 @@ class MainActivity : Activity() {
             else if (value == "stopped") stopService(service)
             return
         }
-        if (action == "list") {
-            val ips = runCatching { interfaces() }.getOrDefault(emptyList())
-            port?.postMessage(WebMessage("0|list|" + ips.joinToString(",")))
+        if (action == "list") { reportNetworks(); return }
+        if (action == "wifiName") {
+            if (checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED) reportNetworks(true)
+            else requestPermissions(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION), WIFI_NAME)
             return
         }
         if (action == "host" || action == "join") {
@@ -228,6 +256,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        if (code == WIFI_NAME) { reportNetworks(true); return }
         if (code != MEDIA) return
         val request = pending ?: return
         pending = null

@@ -939,6 +939,11 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
       .bandTabs button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted)}
       .bandTabs button[aria-pressed=true]{color:var(--accent);border-color:currentColor;opacity:1}
       #localBind{margin-bottom:14px}
+      #networkName{display:block;font-size:18px;overflow-wrap:anywhere;margin:4px 0 10px}
+      #networkStatus{font-size:13px;color:var(--accent)}
+      #networkSettings summary{font-size:14px;color:var(--muted);cursor:pointer;padding:9px 0}
+      #networkFeedback{font-size:13px;color:var(--muted)}
+      #networkFeedback:not(:empty){margin:8px 0}
       #localBind .joinrow button{padding:0 10px;color:var(--accent);font-size:13px}
       #joinIP{margin-top:12px}
       #localAddress{color:var(--accent);text-align:center;font-variant-numeric:tabular-nums}
@@ -948,16 +953,23 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
     <h3 id="hostTitle">Host a session</h3>
     <div class="panel">
       <div id="localBind">
-        <label for="bindIP">This phone’s hotspot or Wi-Fi address</label>
-        <div class="joinrow" style="display:flex"><input id="bindIP" placeholder="Turn on hotspot" inputmode="decimal" style="min-width:0;flex:1">
-        <button id="nextIP" class="hide">Next</button><button id="refreshIP">Refresh</button></div>
+        <div id="networkStatus">Local network</div>
+        <strong id="networkName" dir="auto">Checking network…</strong>
+        <button id="showWifi" class="hide">Show Wi-Fi name</button>
+        <details id="networkSettings">
+          <summary>Advanced network settings</summary>
+          <label for="bindIP">This phone’s hotspot or Wi-Fi address</label>
+          <div class="joinrow" style="display:flex"><input id="bindIP" placeholder="Turn on hotspot" inputmode="decimal" style="min-width:0;flex:1">
+          <button id="nextIP" class="hide">Next</button><button id="refreshIP">Refresh</button></div>
+        </details>
+        <div id="networkFeedback" role="status"></div>
       </div>
       <div id="hostActions" class="host-row">
         <button id="hostBtn" class="big go" type="button">Host session</button>
         <button id="hostHelp" type="button" aria-label="How to host a session" aria-haspopup="dialog" aria-controls="hostGuide"><span aria-hidden="true">?</span></button>
       </div>
       <div id="hostBox" class="hide">
-        <canvas id="qr"></canvas><div id="localAddress"></div>
+        <canvas id="qr"></canvas><details id="hostAddress"><summary>Address for manual join</summary><div id="localAddress"></div></details>
         <div class="code">Session code <b id="codeText">----</b></div>
         <p class="note center flush">Band members scan this code with their camera in BandClick.</p>
       </div>
@@ -1078,7 +1090,7 @@ body:has(#coach[open]){overflow:hidden}
   <h2 id="hostGuideTitle">How to host a session</h2>
   <ol id="localGuide">
     <li>Turn on a trusted hotspot in phone settings. Connect the other phones to it and choose Stay connected if Android warns there is no internet.</li>
-    <li>Tap Refresh. Check the address matches the hotspot. Use Next if more than one address appears.</li>
+    <li>Check the network shown. In Advanced network settings, tap Refresh or use Next to select another address.</li>
     <li>Host a local session. Have members open Band → Local and scan your QR or enter your address and six digits.</li>
     <li>Keep the app open. On Play choose a song and tap Start. Leave session ends the connection.</li>
   </ol>
@@ -11892,9 +11904,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   const saveSettings = () => store.set('bc.settings', settings);
 
   /* ---------------- tabs ---------------- */
-  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', async () => {
     if (b.dataset.tab !== 'songs' && document.getElementById('tab-songs').classList.contains('on')) {
-      if (!confirmLeave()) return;
+      if (dirty && !await confirmLeave()) return;
       dirty = false; draft = null;   // leaving means the unsaved draft is dropped
     }
     if (b.dataset.tab !== 'tuner' && document.getElementById('tab-tuner').classList.contains('on')) stopTuner();
@@ -11985,15 +11997,43 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     group.clear();
   }
 
+  // Overlap-add at matching waveform phases. Keep 16 kHz speech at
+  // its original pitch even when the countdown leaves less room.
+  function fitSpeech(sample, seconds){
+    const x=sample.getChannelData(0)
+    const size=Math.floor(seconds*sample.sampleRate)
+    if(size>=x.length-1)return sample
+    const buffer=ctx.createBuffer(1,size,sample.sampleRate)
+    const y=buffer.getChannelData(0)
+    const hop=240
+    y.set(x.subarray(0,2*hop))
+    for(let pos=hop;pos+hop<size;pos+=hop){
+      const len=Math.min(2*hop,size-pos)
+      const target=Math.round(pos*x.length/size)
+      const end=Math.min(target+100,x.length-len)
+      let best=end,peak=-Infinity
+      for(let j=Math.max(0,target-100);j<=end;j++){
+        let cross=0,power=1e-8
+        for(let k=0;k<hop;k+=4){
+          cross+=y[pos+k]*x[j+k]
+          power+=x[j+k]**2
+        }
+        const score=cross/Math.sqrt(power)
+        if(score>peak){peak=score;best=j}
+      }
+      for(let k=0;k<len;k++){
+        const w=Math.min(1,k/hop)
+        y[pos+k]=y[pos+k]*(1-w)+x[best+k]*w
+      }
+    }
+    return buffer
+  }
   function voiceAt(key, at, available = Infinity) {
     const sample = clips.get(key);
     if (!sample || at < ctx.currentTime - 0.01 || available < 0.085) return at;
     const src = ctx.createBufferSource();
-    src.buffer = sample;
-    // A second, time-compressed take keeps the pitch natural at faster tempos.
-    const rate = Math.min(1.65, Math.max(1, sample.duration / available));
-    src.playbackRate.value = rate;
-    const duration = Math.min(available, sample.duration / rate);
+    src.buffer = fitSpeech(sample, Math.max(available,sample.duration/1.65));
+    const duration = Math.min(available,src.buffer.duration);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.87, at);
     gain.gain.setValueAtTime(0.87, at + duration - 0.008);
@@ -12603,12 +12643,34 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     (kids || []).forEach((c) => e.appendChild(c));
     return e;
   }
+  const songNameHint='Use Song name - Artist to show the artist separately. The artist is optional.'
+  const songNameExample='The Reason - Hoobastank'
   function field(label, input) { const l = el('label', { text: label }); l.appendChild(input); return l; }
   // The editor works on a draft copy. Nothing reaches the Play tab or storage until Save is pressed.
   let draft = null, draftIdx = -1, dirty = false;
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function loadDraft() { draft = clone(songs[editIdx]); draftIdx = editIdx; dirty = false; }
-  function confirmLeave() { return !dirty || confirm('You have unsaved changes to "' + (draft.name || 'this song') + '". Leave without saving?'); }
+  function confirmAction(title,message,action,cancel='Cancel',danger=true) {
+    return new Promise(resolve=>{
+      const panel=el('dialog',{class:'bc-form decision','aria-label':title})
+      const stay=el('button',{type:'button',text:cancel})
+      const proceed=el('button',{type:'button',text:action})
+      const body=el('p',{text:message,id:'decision-'+crypto.randomUUID()})
+      panel.setAttribute('aria-describedby',body.id)
+      panel.append(el('h2',{text:title}),body,el('div',{class:'actions'},[stay,proceed]))
+      ;(danger?stay:proceed).className='go'
+      if(danger)proceed.className='danger'
+      stay.onclick=()=>panel.close()
+      proceed.onclick=()=>panel.close('yes')
+      panel.onkeydown=e=>e.stopPropagation()
+      panel.onclose=()=>{panel.remove();resolve(panel.returnValue==='yes')}
+      document.body.append(panel)
+      panel.showModal()
+    })
+  }
+  function confirmLeave(){
+    return confirmAction('Unsaved changes','Leave “'+(draft.name||'this song')+'” without saving your edits?','Discard changes','Keep editing')
+  }
   function markDirty() {
     dirty = true; updateSaveBar();
 
@@ -12704,7 +12766,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('editTitle').querySelector('input').select()
   }))
   songMenu.append(cmd('Cancel','Cancel',()=>songMenu.close()))
-  tools.append(find,cmd('New song','+',()=>{$('newSong').click();window.scrollTo(0,0)}))
+  tools.append(find,cmd('New song','+',()=>$('newSong').click()))
 
   // Preview shifts with transforms. Only commit the order on pointer release.
   function moveRow(list,from,to){
@@ -12809,10 +12871,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const pick = el('select', { 'aria-label': 'Song to edit' });
     songs.forEach((s, i) => pick.appendChild(el('option', { value: i, text: s.name || 'Untitled' })));
     pick.value = editIdx;
-    pick.addEventListener('change', () => { if (!confirmLeave()) { pick.value = editIdx; return; } editIdx = +pick.value; loadDraft(); renderEditor(); });
+    pick.addEventListener('change', async () => {
+      const next=+pick.value
+      pick.value=editIdx
+      if(dirty && !await confirmLeave())return
+      editIdx=next;loadDraft();renderEditor()
+    });
     const title=el('div',{class:'editHeading'},[pick,cmd('Song options','•••',()=>songMenu.showModal())])
     const name=bind(el('input',{type:'text'}),song,'name',false)
     const rename=field('Song name',name)
+    name.placeholder=songNameExample
+    rename.append(el('small',{class:'note',text:songNameHint}))
     rename.id='editTitle'
     rename.hidden=song.name!=='New song'
     name.oninput=()=>{pick.options[editIdx].textContent=name.value||'Untitled'}
@@ -12920,6 +12989,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const label=bind(el('input',{type:'text','aria-label':'Part name',placeholder:'Part name'}),part,'name',false)
       const length=bind(el('input',{type:'number','aria-label':'Number of bars',min:1,max:999,inputmode:'numeric'}),part,'bars',true)
       label.oninput=length.oninput=refresh
+      function removePart(){
+        const i=song.sections.indexOf(part)
+        if(i<0||song.sections.length<=1)return
+        song.sections.splice(i,1)
+        redraw(Math.min(i,song.sections.length-1))
+      }
+      const remove=cmd('Remove part','×',removePart)
+      remove.className='removePart'
+      remove.disabled=song.sections.length===1
       const handle=cmd('Part options and reorder','',()=>{
         const i=song.sections.indexOf(part)
         const panel=el('dialog',{class:'editorMenu','aria-label':'Part options'})
@@ -12932,13 +13010,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         panel.append(el('h2',{text:part.name||'Part'}))
         action('Move up',()=>move(i,i-1),i===0)
         action('Move down',()=>move(i,i+1),i===song.sections.length-1)
-        action('Remove part',()=>{song.sections.splice(i,1);redraw(Math.min(i,song.sections.length-1))},song.sections.length===1).className='danger'
+        action('Remove part',removePart,song.sections.length===1).className='danger'
         action('Cancel',()=>{},false)
         panel.onclose=()=>panel.remove()
         document.body.append(panel);panel.showModal()
       })
       handle.append(el('span'))
-      const row=el('div',{class:'partLine'},[label,el('small'),length,el('span',{text:'bars'}),handle])
+      const row=el('div',{class:'partLine'},[label,el('small'),length,el('span',{text:'bars'}),handle,remove])
       const wrap=node2('div');wrap.append(row,partOptions(part));parts.append(wrap)
       strip.append(cmd('Go to part','',()=>{row.scrollIntoView({block:'center'});label.select()}))
       enableSectionDrag(handle,wrap,move)
@@ -12952,19 +13030,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     updateSaveBar();
     $('delSong').disabled = songs.length < 2;
   }
-  $('newSong').addEventListener('click', () => {
-    if (!confirmLeave()) return;
-    songs.push({ name: 'New song', bpm: 120, beats: 4, den: 4, sub: 1, accent: '2111', sections: [{ name: 'Intro', bars: 4 }, { name: 'Verse', bars: 8 }] });
-    editIdx = songs.length - 1; songs[editIdx].editedAt=Date.now(); saveSongs(); afterEdit(); loadDraft(); renderEditor();
-  });
-  $('dupSong').addEventListener('click', () => {
-    if (!confirmLeave()) return;
+  $('dupSong').addEventListener('click', async () => {
+    if (dirty && !await confirmLeave()) return;
     const c = clone(songs[editIdx]); delete c.gigId; c.name += ' copy'; songs.push(c);
     editIdx = songs.length - 1; songs[editIdx].editedAt=Date.now(); saveSongs(); afterEdit(); loadDraft(); renderEditor();
   });
-  $('delSong').addEventListener('click', () => {
+  $('delSong').addEventListener('click', async () => {
     if (songs.length < 2) return;
-    if (!confirm('Delete "' + songs[editIdx].name + '"?')) return;
+    if (!await confirmAction('Delete song','Delete "' + songs[editIdx].name + '"?','Delete')) return;
     songs.splice(editIdx, 1); editIdx = 0; settings.selected = 0; saveSongs(); saveSettings(); afterEdit(); loadDraft(); renderEditor();
   });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -13165,8 +13238,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if(data.columns)for(const col of data.columns){
       const use=el('button',{type:'button',text:'Use '+col.bpm+' BPM column'})
-      use.onclick=()=>{
-        if(!confirm('Replace section edits with the selected column?'))return
+      use.onclick=async()=>{
+        if(!await confirmAction('Replace sections','Replace section edits with the selected column?','Replace'))return
         rows.replaceChildren()
         for(const c of col.counts)addRow(c.name,c.bars,c)
         answerBpm.value=col.bpm;answerBpm.dispatchEvent(new Event('input'));updateTotal()
@@ -13186,7 +13259,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('otherWays').classList.toggle('hide', !!data.scanned && !!counts.length);
   }
 
-  function applyAnswer(save) {
+  async function applyAnswer(save) {
     const title = $('answerTitle').value.trim();
     const meter = answerMeter.value.trim().match(/^(\d{1,2})\s*\/\s*(1|2|4|8|16)$/);
     function warn(message, input) {
@@ -13208,10 +13281,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (save && !parts.length) return warn('Add a section and its bar count first.', $('addAnswerRow'));
     if (save) {
       const name = [title, $('answerArtist').value.trim()].filter(Boolean).join(' — ');
-      if (saveNewSong(name, { bpm: +answerBpm.value, beats: +meter[1], den: +meter[2], sections: parts }, $('answerError'))) answer.close();
+      if (await saveNewSong(name, { bpm: +answerBpm.value, beats: +meter[1], den: +meter[2], sections: parts }, $('answerError'))) answer.close();
       return;
     }
-    if (parts.length && partsInput.value.trim() && !confirm('Replace the section draft in Song finder?')) return;
+    if (parts.length && partsInput.value.trim() && !await confirmAction('Replace draft','Replace the section draft in Song finder?','Replace')) return;
     searchTitle.value = title;
     searchArtist.value = $('answerArtist').value.trim();
     if (answerBpm.value) $('finderBpm').value = answerBpm.value;
@@ -13448,8 +13521,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const name = [searchTitle.value.trim(), searchArtist.value.trim()].filter(Boolean).join(' — ');
     saveNewSong(name, parsed, result);
   });
-  function saveNewSong(name, parsed, errorNode) {
-    if (!confirmLeave()) return false;
+  async function saveNewSong(name, parsed, errorNode) {
+    if (dirty && !await confirmLeave()) return false;
     const song = { name, ...parsed, editedAt:Date.now(), sub: 1, accent: '2' + '1'.repeat(parsed.beats - 1) };
     songs.push(song);
     if (!saveSongs()) {
@@ -13648,6 +13721,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function msg(t) { $('bandMsg').textContent = t || ''; }
 
   let localMode = androidBuild, localPort, serial = 0, ips = [];
+  let network={}, refreshing=false
+  function showNetwork(){
+    const ip=$('bindIP').value.trim()
+    const wifi=network.wifi?.includes(ip)
+    const name=wifi && network.address===ip && network.ssid
+    $('networkStatus').textContent=wifi?'Wi-Fi connected':'Local network'
+    $('networkName').textContent=name || (wifi?'Wi-Fi name unavailable':ips.includes(ip)?'Local network detected':ip?'Manual address':'Connect to Wi-Fi or turn on a hotspot')
+    $('showWifi').classList.toggle('hide',!wifi || !!name || !!network.allowed)
+    $('networkFeedback').textContent=wifi && !name && network.allowed?'Android hid the Wi-Fi name. Check Location settings or host without it.':''
+  }
+  $('showWifi').onclick=async()=>{
+    if(await confirmAction('Show Wi-Fi name','Android requires precise location permission to read the Wi-Fi name. BandClick only uses it to display the name here. You can host without it.','Continue','Cancel',false))
+      localPort?.postMessage('0|wifiName|')
+  }
+  $('bindIP').oninput=showNetwork
   function listHosts() { localPort?.postMessage('0|list|'); }
   window.addEventListener('message', e => {
     if (e.data !== 'bandclick-local' || !e.ports.length || e.source || localPort) return;
@@ -13656,19 +13744,29 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const [id, type, ...rest] = data.split('|');
       const value = rest.join('|');
       if(type==='media'){mediaAction(value);return}
-      if (type === 'list') {
-        ips = value ? value.split(',') : [];
+      if (type === 'networks' || type === 'list') {
+        network=type==='networks'?JSON.parse(value):{ips:value?value.split(','):[]}
+        ips=network.ips
+        const previous=$('bindIP').value
         const input = $('bindIP');
         if (!ips.includes(input.value)) input.value = ips[0] || '';
         $('nextIP').classList.toggle('hide', ips.length < 2);
+        showNetwork()
+        if(refreshing)$('networkFeedback').textContent=!ips.length?'No local address found.':previous===input.value?'Checked just now · Address unchanged':'Network address updated'
+        refreshing=false
+        if(network.requested && !network.allowed)$('networkFeedback').textContent='Wi-Fi name hidden. You can still host without permission.'
         return;
       }
       if (net.ws?.id === id) net.ws.receive(type,value);
     };
     listHosts();
   });
-  $('nextIP').onclick = () => { $('bindIP').value = ips[(ips.indexOf($('bindIP').value)+1)%ips.length] || ''; };
-  $('refreshIP').onclick = listHosts;
+  $('nextIP').onclick = () => { $('bindIP').value = ips[(ips.indexOf($('bindIP').value)+1)%ips.length] || ''; showNetwork(); };
+  $('refreshIP').onclick = ()=>{
+    refreshing=true
+    $('networkFeedback').textContent='Checking network…'
+    listHosts()
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && role === 'solo') listHosts(); });
   document.querySelector('[data-tab="band"]').addEventListener('click',listHosts);
   function privateIP(ip) {
@@ -13694,6 +13792,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('codeInput').inputMode = localMode ? 'numeric' : 'text';
     $('codeInput').placeholder = localMode ? '6-digit code' : '4-letter code';
     $('hostBtn').textContent = localMode ? 'Host local session' : 'Host online session';
+    $('hostAddress').hidden=!localMode
     $('localAddress').textContent = busy && localMode ? sessionServer.ip : '';
   }
   function switchTransport(local) {
@@ -13883,7 +13982,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   };
   $('hostBtn').addEventListener('click', async () => {
     const ip = $('bindIP').value.trim();
-    if (localMode && !privateIP(ip)) return msg('Turn on your hotspot or connect to Wi-Fi, then tap Refresh.');
+    if (localMode && !privateIP(ip)) {
+      $('networkSettings').open=true
+      return msg('Turn on your hotspot or connect to Wi-Fi, then tap Refresh.')
+    }
     if (play) stopPlayback();
     sessionServer = localMode ? {ip,secret:randomSecret()} : homeServer;
     ensureAudio(); msg('Connecting…');
@@ -14074,7 +14176,6 @@ const recordUse = (() => {
     .lib-parts div{display:flex;justify-content:space-between;gap:8px;padding:7px 0}
     .lib-parts small{white-space:nowrap;color:var(--muted)}
     .lib-more{width:min(100%,440px);max-width:100%;max-height:85dvh;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;color:var(--text);overscroll-behavior:contain}
-    @media(max-width:600px){.lib-more{margin:auto auto 0;border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
     .lib-more h2{font:700 19px var(--font);flex:1;margin:0;overflow-wrap:anywhere}
     .lib-more .lib-top{padding:0 4px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
     .lib-more>button,.lib-more>.bc-choice{width:100%;justify-content:flex-start;gap:14px;padding:0 10px;min-height:50px;font-size:16px}
@@ -14095,7 +14196,7 @@ const recordUse = (() => {
     parts:'M3 6h18M3 12h13M3 18h8',lists:'M3 5h15M3 10h10M3 15h7m8-3v9m-4-4h8',
     link:'M10 14l4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m2-4 3-3a4 4 0 0 0-6-6l-3 3',
     star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
-    edit:'M4 16 17 3l4 4L8 20l-5 1Z',flag:'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
+    edit:'M4 16 17 3l4 4L8 20l-5 1Z',
     remove:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'
   }
@@ -14146,12 +14247,17 @@ const recordUse = (() => {
   add(document.head,'style',`
     .bc-form{width:min(100%,460px);max-width:100%;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:24px;padding:22px;box-shadow:0 20px 70px #0009}
     .bc-form::backdrop{background:#050605bc;backdrop-filter:blur(4px)}
+    .bc-form.decision{width:min(100%,400px)}
+    .decision h2{margin-bottom:14px}
+    .decision .actions{margin-top:22px}
+    .decision .actions button{font-size:14px}
+    .decision .actions .danger{color:var(--danger);background:var(--surface-2)}
     .bc-form form{display:grid;gap:17px;min-width:0;grid-template-columns:minmax(0,1fr)}
     .bc-form h2{font:700 23px/1.2 var(--font);margin:0;display:flex;align-items:center;gap:12px}
     .bc-form h2:before{content:"";width:3px;height:25px;border-radius:5px;background:var(--accent);margin:0 10px;box-shadow:-5px 0 0 -0.5px var(--accent),5px 0 0 -0.5px var(--accent);transform:scaleY(.85)}
     .bc-form p{margin:0;font:500 15px/1.4 var(--font);color:var(--muted);overflow-wrap:anywhere}
     .bc-form label,.bc-form legend{display:block;font:600 14px var(--font);color:var(--text);padding:0}
-    .bc-form input[type=text],.bc-form textarea{display:block;background:var(--bg);color:var(--text);padding:12px 14px;margin-top:7px;width:100%;border:1px solid var(--line-strong);border-radius:12px;font:16px/1.4 var(--font);resize:vertical}
+    .bc-form input[type=password],.bc-form input[type=text],.bc-form textarea{display:block;background:var(--bg);color:var(--text);padding:12px 14px;margin-top:7px;width:100%;border:1px solid var(--line-strong);border-radius:12px;font:16px/1.4 var(--font);resize:vertical}
     .bc-form :is(input,textarea):focus{outline:2px solid var(--accent);outline-offset:1px}
     .bc-form fieldset{min-width:0;margin:0;padding:0;border:none}
     .bc-form .choices,.bc-form .actions{display:flex;gap:8px;margin-top:8px}
@@ -14164,11 +14270,7 @@ const recordUse = (() => {
     .bc-form small{display:block;color:var(--muted);margin-top:8px;font:14px/1.4 var(--font)}
     .bc-form .actions button{min-height:48px;font-weight:700;padding:8px}
     .bc-form .actions .remove{background:var(--danger);color:var(--danger-ink)}
-    @media(max-width:560px){
-      .bc-form{margin:auto auto 0;border-radius:24px 24px 0 0;padding:14px 20px calc(20px + env(safe-area-inset-bottom))}
-      .bc-form:before{content:"";display:block;width:38px;height:4px;border-radius:3px;margin:0 auto 20px;background:var(--line-strong)}
-    }
-    @media(prefers-reduced-motion:no-preference){.bc-form[open]{animation:bc-rise .18s ease-out}}
+    @media(prefers-reduced-motion:no-preference){.bc-form[open]{animation:bc-appear .18s ease-out}}
   `)
   function sheet(title,action,fields=[],message='',danger=false){
     return new Promise(resolve=>{
@@ -14179,7 +14281,7 @@ const recordUse = (() => {
       const heading=add(form,'h2',title)
       heading.id='bc-'+crypto.randomUUID()
       panel.setAttribute('aria-labelledby',heading.id)
-      if(message)add(form,'p',message)
+      if(message)add(form,'p',message).style.whiteSpace='pre-line'
       for(const [name,label,config,value='',required=false] of fields){
         if(config==='saved'){
           const field=add(form,'div','')
@@ -14222,12 +14324,14 @@ const recordUse = (() => {
         }
         const field=add(form,'label',label)
         const input=add(field,config>200?'textarea':'input','')
-        if(config<=200)input.type='text'
+        if(config<=200)input.type=name==='password'?'password':'text'
+        if(name==='password')input.autocomplete=action==='Create account'?'new-password':'current-password'
+        if(name==='username'){input.autocomplete='username';input.autocapitalize='none';input.spellcheck=false}
         input.name=name
         input.value=value
         input.maxLength=config
         input.required=required
-        input.placeholder=label.split(' (')[0]
+        input.placeholder=label==='Song name'?songNameExample:label.split(' (')[0]
       }
       const error=add(form,'p','')
       error.setAttribute('role','alert')
@@ -14259,7 +14363,7 @@ const recordUse = (() => {
             return
           }
         }
-        result=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
+        result=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,k==='password'?v:v.trim()]))
         panel.close()
       }
       panel.onkeydown=e=>e.stopPropagation()
@@ -14350,6 +14454,48 @@ const recordUse = (() => {
     }
   }
   demoLibrary = () => show(true)
+  // Supabase Auth uses a private, non-deliverable identifier for password login.
+  const accountDomain='@users.bandclick.invalid'
+  async function account(create,home){
+    const title=create?'Create account':'Sign in'
+    const hint=create?'Choose a unique name with 3–24 letters, numbers or underscores. Use at least 8 characters for your password and keep it safe. There’s no email reset.':
+      user?.is_anonymous?'Signing in replaces guest access on this device. Create an account first to keep your guest uploads and setlists.':''
+    const fields=await sheet(title,title,[
+      ['username','Username',24,'',true],['password','Password',128,'',true]
+    ],hint)
+    if(!fields)return
+    const name=fields.username.toLowerCase()
+    if(!/^[a-z0-9_]{3,24}$/.test(name))return notify('Use 3–24 letters A–Z, numbers or underscores.')
+    if(create && fields.password.length<8)return notify('Use at least 8 characters for your password.')
+    const credentials={email:name+accountDomain,password:fields.password}
+    let result
+    if(create){
+      // Avoid sending confirmation mail to non-deliverable login identifiers.
+      const settings=await fetch(BC_CONFIG.url+'/auth/v1/settings',{
+        headers:{apikey:BC_CONFIG.key},cache:'no-store'
+      }).then(r=>r.ok?r.json():null)
+      if(!settings?.mailer_autoconfirm || settings.disable_signup || !settings.external?.email)
+        return notify('Username registration is unavailable. You can still use Community as a guest.')
+      if(user?.is_anonymous){
+        result=await db.auth.updateUser({email:credentials.email})
+        if(!result.error && result.data.user?.email===credentials.email && !result.data.user.is_anonymous){
+          result=await db.auth.updateUser({password:credentials.password})
+          if(result.error){
+            await home()
+            return notify('Your username is linked. Use Set password in your profile before signing out.')
+          }
+        }
+      }else result=await db.auth.signUp(credentials)
+    }else result=await db.auth.signInWithPassword(credentials)
+    if(result.error)return notify(create?'Could not create account. Try another username or a stronger password.':'Sign-in failed. Check your username and password.')
+    if(result.data.user?.email!==credentials.email || (!result.data.session && !user?.is_anonymous) || result.data.user?.is_anonymous)
+      return notify('Username accounts are not enabled on this server yet.')
+    if(create){
+      const {error}=await table('profiles').upsert({id:result.data.user.id,name:fields.username},{ignoreDuplicates:true})
+      if(error)await notify('Account created. Set your display name in Profile settings.')
+    }
+    await home()
+  }
   async function show(sample=false){
     const demo = sample === true
     const current=++revision
@@ -14381,8 +14527,19 @@ const recordUse = (() => {
     if(current!==revision)return
     busy.remove()
     control(head,'user','Profile settings',()=>{
-      const {panel,item}=actions('Your profile')
-    if(user && !user.is_anonymous)item("back",'Sign out',async()=>{await get(db.auth.signOut());await home()})
+      const {panel,item}=actions('Community account')
+    if(!user || user.is_anonymous){
+      item('user','Create account',()=>account(true,home))
+      item('user','Sign in',()=>account(false,home))
+    }else add(panel,'small','Signed in as '+(user.email||'member').replace(accountDomain,''))
+    if(user?.email?.endsWith(accountDomain))item('edit','Set password',async()=>{
+      const fields=await sheet('Set password','Save',[['password','New password',128,'',true]],'Use at least 8 characters.')
+      if(!fields)return
+      if(fields.password.length<8)return notify('Use at least 8 characters.')
+      await get(db.auth.updateUser({password:fields.password}))
+      await notify('Password saved.')
+    })
+    if(user && !user.is_anonymous)item("back" ,'Sign out',async()=>{await get(db.auth.signOut());await home()})
     if(!user || user.is_anonymous)add(panel,'small','Guest access stays in this browser. Clearing site data removes access to your uploads and setlists.').style.cssText='display:block;color:var(--muted);margin:10px 4px'
       item("edit",'Display name',async()=>{
         const name=(await sheet('Display name','Save',[['name','Public name',60,'',true]]))?.name
@@ -14506,12 +14663,23 @@ const recordUse = (() => {
           add(meta,'span',s.beats+'/'+s.den)
           add(meta,'span',s.sections.reduce((n,x)=>n+Number(x.bars),0)+' bars')
         }else add(meta,'span','Invalid arrangement')
+        const average=Number(stat?.stars)
+        const stars=average?'★ '+average.toFixed(1)+' / 5':''
+        async function rateSong(){
+          const choices=[1,2,3,4,5].map(n=>[String(n),n+' ★'])
+          const message=stars?'Average '+stars:'Be the first to rate this song.'
+          const rating=(await sheet('Rate song','Save rating',[['rating','Your rating',choices,String(me?.rating||'')]],message))?.rating
+          if(/^[1-5]$/.test(rating))return react({rating:+rating})
+        }
+        if(t.listed){
+          button(row,stars||'☆ Rate song',rateSong).style.cssText='color:var(--accent);font-size:14px'
+        }
         const line=block(row,'lib-line')
         add(line,'span','By')
         button(line,names.get(t.owner)||'BandClick member',()=>{creator=t.owner;single=filter=list='';view='Newest';return show()})
         if(t.bc_verified?.track)add(line,'span','✓ Verified')
         if(!t.listed)add(line,'span','· Unlisted')
-        if(stat?.stars)add(line,'span','· ★ '+stat.stars)
+
         if(+stat?.plays)add(line,'span','· '+stat.plays+(+stat.plays===1?' player':' players'))
         const foot=block(row,'lib-foot')
         if(s){
@@ -14567,15 +14735,7 @@ const recordUse = (() => {
             })
           }
           if(t.listed){
-            item('star','Rate '+(me?.rating||''),async()=>{
-              const choices=[1,2,3,4,5].map(n=>[String(n),n+' ★'])
-              const rating=(await sheet('Rate song','Save rating',[['rating','Stars',choices,String(me?.rating||'')]],t.title))?.rating
-              if(/^[1-5]$/.test(rating))return react({rating:+rating})
-            })
-            item('flag','Report',async()=>{
-              const reason=(await sheet('Report song','Send report',[['reason','What needs correcting?',500,'',true]],t.title))?.reason
-              if(reason){await identity();await get(table('reports').insert({track:t.id,reason}));notify('Report submitted')}
-            })
+            item('star','Rate song',rateSong)
             if(user){
               const pick=add(panel,'select','')
               pick.add(new Option('Add to setlist',''))
@@ -14621,11 +14781,12 @@ const recordUse = (() => {
     if(localPreview && play===localPreview)stopPlayback()
     localPreview=null
   }
-  function selectView(local){
-    if(local && dirty && !confirmLeave())return
+  async function selectView(local){
+    if(local && dirty && !await confirmLeave())return
     if(local && dirty){loadDraft();renderEditor()}
     endSample()
     finderPanel.open=false
+    find.hidden=local
     editor.hidden=local
     shelf.hidden=!local
     myTab.setAttribute('aria-pressed',String(local))
@@ -14709,7 +14870,7 @@ const recordUse = (() => {
       const commands=block(card,'localCommands')
       commands.hidden=expanded!==song
       control(commands,'edit','Rename',async()=>{
-        const v=await sheet('Rename song','Save',[['name','Song name',120,song.name,true]])
+        const v=await sheet('Rename song','Save',[['name','Song name',120,song.name,true]],songNameHint)
         if(v)updateLocal(i,{...song,name:v.name,editedAt:Date.now()})
       })
       const duplicate=button(commands,'Duplicate',()=>{
@@ -14733,7 +14894,26 @@ const recordUse = (() => {
   searchLocal.oninput=drawSongs
   order.onchange=drawSongs
   dialog.addEventListener('close',()=>{if(!shelf.hidden)drawSongs()})
-  $('newSong').addEventListener('click',()=>{if(!shelf.hidden)selectView(false)})
+  $('newSong').addEventListener('click',async function(){
+    this.disabled=true
+    try{
+      const values=await sheet('New song','Create song',[['name','Song name',120,'',true]],songNameHint)
+      if(!values || (dirty && !await confirmLeave()))return
+      const song={name:values.name,bpm:120,beats:4,den:4,sub:1,accent:'2111',
+        sections:[{name:'Intro',bars:4},{name:'Verse',bars:8}],editedAt:Date.now()}
+      if(!store.set('bc.songs',[...songs,song])){
+        await sheet('Could not save',null,[],'Check available storage and try again.')
+        return
+      }
+      songs.push(song)
+      editIdx=songs.length-1
+      loadDraft()
+      afterEdit()
+      selectView(false)
+    }finally{
+      this.disabled=false
+    }
+  })
   document.querySelector('[data-tab="songs"]').addEventListener('click',()=>{
     if(!dirty)selectView(true)
   })
@@ -15396,7 +15576,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     })
     const row=node2('div','','chordTop')
     row.append(node2('label',capo?'Sounding chords':'Chords'));row.firstChild.htmlFor='chords2'
-    const clear=act(row,'Clear',()=>{if(confirm('Clear all chords from all converter tabs?')){input.value='';update()}})
+    const clear=act(row,'Clear',async()=>{if(await confirmAction('Clear chords','Clear all chords from all converter tabs?','Clear')){input.value='';update()}})
     const input=node2('textarea')
     input.id='chords2';input.rows=2;input.placeholder='Add a chord above or paste chords here';input.spellcheck=false
     input.value=draft.text;input.oninput=update
@@ -16054,7 +16234,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   $('sendFile').onclick=async()=>{
     if(role!=='host'||!backing||backing.song!==currentSong()||play||preparingTrack)return transferText('Stop playback and load your audio under Play → Practice first.')
     if(net.n<2)return toast2('Wait for a band member to join first.')
-    if(!confirm('Offer “'+backing.name+'” to all connected '+(localMode?'local QR players':'band members via the online relay')+'? Only share files you have permission to distribute.'))return
+    if(!await confirmAction('Share audio','Offer “'+backing.name+'” to all connected '+(localMode?'local QR players':'band members via the online relay')+'? Only share files you have permission to distribute.','Share','Cancel',false))return
     cancelTransfer()
     const track=backing,secret=sessionServer.secret,socket=net.ws
     try{
@@ -16245,23 +16425,23 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     const saved=group5(shelf,'box5')
     const name=node2('input');name.placeholder='Progression name';saved.append(name)
     const library=store.get('bc.progressions',[])
-    act(saved,'Save',()=>{
+    act(saved,'Save',async()=>{
       const title=name.value.trim()
       if(!title||!w.items.length)return toast2('Name your progression and add a chord.')
       const at=library.findIndex(x=>x.title===title)
-      if(at>=0&&!confirm('Replace this progression?'))return
+      if(at>=0&&!await confirmAction('Replace progression','Replace this progression?','Replace'))return
       library[at<0?library.length:at]={title,data:JSON.parse(JSON.stringify(w))}
       if(!store.set('bc.progressions',library))return toast2('Storage full')
       showLibrary();toast2('Saved')
     })
-    act(saved,'Clear progression',()=>{if(confirm('Clear current progression?')){w.items=[];render()}})
+    act(saved,'Clear progression',async()=>{if(await confirmAction('Clear progression','Clear current progression?','Clear')){w.items=[];render()}})
     const entries=group5(saved,'list5')
     function showLibrary(){
       entries.replaceChildren()
       library.forEach(({title,data},i)=>{
         const row=group5(entries,'row5')
         act(row,title,()=>{work5=JSON.parse(JSON.stringify(data));save5();openTool(6)})
-        act(row,'Delete',()=>{if(confirm('Delete saved progression?')){library.splice(i,1);store.set('bc.progressions',library);showLibrary()}})
+        act(row,'Delete',async()=>{if(await confirmAction('Delete progression','Delete saved progression?','Delete')){library.splice(i,1);store.set('bc.progressions',library);showLibrary()}})
       })
     }
     showLibrary()
@@ -16790,7 +16970,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     act(d,'Close',()=>d.close(),'wide go')
   },'wide')
   act(about5,'Backup & restore',backup5,'wide')
-  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC11 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
+  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC12 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
   document.addEventListener('DOMContentLoaded',()=>{
     if(!store.get('bc.tourDone',false))welcome5()
   },{once:true})
@@ -16825,7 +17005,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
         for(const {title,data:w} of data.progressions){
           if(typeof title!=='string'||!valid(w.bpm,20,400)||!valid(w.key,0,11)||!Array.isArray(w.items)||!w.items.every(c=>typeof c.name==='string'&&valid(c.beats,1,128)&&valid(c.root,0,11)&&Array.isArray(c.ivs)&&c.ivs.length===3&&c.ivs.every(n=>valid(n,0,11))))throw Error()
         }
-        if(!confirm('Replace local songs and saved progressions with '+data.songs.length+' songs and '+data.progressions.length+' progressions?'))return
+        if(!await confirmAction('Restore backup','Replace local songs and saved progressions with '+data.songs.length+' songs and '+data.progressions.length+' progressions?','Replace'))return
         const prev=localStorage.getItem('bc.songs')
         if(!store.set('bc.songs',data.songs))throw Error()
         if(!store.set('bc.progressions',data.progressions)){
@@ -16887,13 +17067,9 @@ label.inline .bc-choice{width:auto;min-width:100px;margin:0}
 #bcOptions button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:700}
 #bcOptions button[aria-pressed=true]::after{content:"";margin-left:auto;flex:none;width:7px;height:14px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-2px)}
 #bcOptions p{color:var(--muted);padding:0 10px;line-height:1.5}
-@media(max-width:560px){
- #bcPicker{margin:auto auto 0;border-radius:24px 24px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
- #bcPicker::before{content:"";width:38px;min-height:4px;border-radius:3px;background:var(--line-strong);align-self:center}
-}
 @media(prefers-reduced-motion:no-preference){
- #bcPicker[open]{animation:bc-rise .18s ease-out}
- @keyframes bc-rise{from{transform:translateY(18px);opacity:0}}
+ #bcPicker[open]{animation:bc-appear .18s ease-out}
+ @keyframes bc-appear{from{transform:scale(.98);opacity:0}}
 }
 </style>
 <dialog id="bcPicker" aria-labelledby="bcTitle">
@@ -17040,7 +17216,7 @@ label.inline .bc-choice{width:auto;min-width:100px;margin:0}
 </script>
 
 <style>
-.songTools,#song-finder:not([open]),#editTitle[hidden],.editorMenu #newSong,body:has(#tab-songs.on) #status{display:none}
+.songTools button[hidden],.songTools,#song-finder:not([open]),#editTitle[hidden],.editorMenu #newSong,body:has(#tab-songs.on) #status{display:none}
 body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLine,.rhythm summary{display:flex;align-items:center}
 .songTools button,.editHeading button,.tempoLine button,.partsHeading button,.partLine button,.barStrip button{background:none;padding:0;min-width:42px;min-height:44px}
 .songTools button:last-child,.partsHeading button{color:var(--accent);font-size:28px}
@@ -17084,6 +17260,9 @@ body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLi
 .partLine input[type=number]{width:3.6ch;text-align:right;color:var(--tint);font-size:16px}
 .partLine>span{color:var(--tint);font-size:13px}
 .partLine button{touch-action:none;cursor:grab;min-width:36px}
+.partLine button.removePart{font-size:19px;color:var(--muted);cursor:pointer;touch-action:manipulation;min-width:32px}
+.partLine button.removePart:enabled:hover{color:var(--danger)}
+@media(max-width:380px){.partLine small{display:none}}
 .partLine button span,.sectionGrip span{display:block;margin:auto;width:12px;height:18px;background:radial-gradient(circle,var(--muted) 1px,transparent 1.6px) 0 0/6px 6px}
 #answer .sectionGrip{padding:0;border:none;background:none;min-width:0;min-height:44px;touch-action:none;cursor:grab}
 .answer-row>small{grid-column:2/-1}
@@ -17094,7 +17273,7 @@ body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLi
 .liftedPart .partLine{background:transparent}
 .liftedPart .partLine button,.liftedPart .sectionGrip{cursor:grabbing}
 @media(prefers-reduced-motion:reduce){.sortingParts>div{transition:none}}
-.editorMenu{width:min(100%,420px);max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:18px}
+.editorMenu{max-height:85dvh;width:min(100%,420px);max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:18px}
 .editorMenu.partPicker{max-height:85dvh;overflow:auto}
 .partChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .editorMenu .partChoices button{background:var(--surface-2);padding:0 8px;font-size:15px}
@@ -17103,7 +17282,6 @@ body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLi
 .editorMenu button.go{color:var(--accent)}
 .editorMenu>button:last-child{background:var(--surface-2);text-align:center}
 .editorMenu::backdrop{background:#050605bd;backdrop-filter:blur(4px)}
-@media(max-width:560px){.editorMenu{margin:auto auto 0;border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
 #discardBtn:disabled{display:none}
 #editor{display:flex;flex-direction:column;min-height:calc(100dvh - 165px)}
 #editor .savebar{margin-top:auto}
@@ -17124,7 +17302,11 @@ body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMen
 .prefs5 h3{color:var(--accent);font-size:18px;margin:22px 0 10px}
 .box5,.sheet5{background:var(--surface);padding:15px;border-radius:18px;color:var(--text);border:1px solid var(--line);margin:12px 0}
 .box5>*+*,.more5>*,.sheet5 button{margin-top:10px}
-.sheet5{margin:auto auto 0;width:min(520px,100%);max-height:85dvh;overscroll-behavior:contain;padding:24px 20px max(22px,env(safe-area-inset-bottom))}
+/* Keep action dialogs centered with a gutter on narrow screens. */
+dialog:is(.lib-more,.bc-form,.editorMenu,.sheet5:not(.guide5),#bcPicker){
+  inset:0;margin:auto;max-width:calc(100% - 24px);overflow:auto;overscroll-behavior:contain
+}
+.sheet5{width:min(520px,100%);max-height:85dvh;overscroll-behavior:contain;padding:24px 20px max(22px,env(safe-area-inset-bottom))}
 #gigPicker[open]{display:flex;flex-direction:column;overflow:hidden}
 #gigPicker p{font-size:14px;color:var(--muted);margin:6px 0 12px}
 #gigPicker input{width:100%;flex:none;min-height:46px;padding:10px 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px}

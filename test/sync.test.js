@@ -236,7 +236,7 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
   const events = [];
   const ctx = {
     state:'running', currentTime:0, destination:{},
-    createBuffer: (_, length, sr) => ({ length, duration:length/sr, getChannelData: () => new Float32Array(length) }),
+    createBuffer: (_, length, sr) => ({ length, sampleRate:sr, duration:length/sr, getChannelData: () => new Float32Array(length) }),
     createBufferSource: () => source('voice'), createOscillator: () => source('click'),
     createGain: () => ({ connect() {}, gain:{ setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } })
   };
@@ -254,7 +254,15 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
     ensureAudio() {}, setPlayingUI() {}, prepareStage() {}, showStage() {}, navigator:{}
   };
   vm.runInNewContext(audioCode + '\nprepareVoices();',env);
-  const clipKey=vm.runInNewContext('buffer => Array.from(clips).find(([,clip])=>clip===buffer)?.[0]',env);
+  const original=new WeakMap();
+  const fit=env.fitSpeech;
+  env.fitSpeech=(sample,seconds)=>{
+    const result=fit(sample,seconds);
+    original.set(result,sample);
+    return result;
+  };
+  const identify=vm.runInNewContext('buffer => Array.from(clips).find(([,clip])=>clip===buffer)?.[0]',env);
+  const clipKey=buffer=>identify(original.get(buffer)||buffer);
   function exercise(bpm, name, loop, plain, interrupt = false) {
     events.length = 0;
     const song = { bpm, beats:4, den:4, plain, sections:[{ name, bars:2 }] };
@@ -463,3 +471,18 @@ test('all preset cues play as single buffers across voice switches and repeated 
     previous=get('cue:verse:2')
   }
 })
+
+test('shortening speech preserves a 200 Hz reference pitch',()=>{
+  const ctx={createBuffer(_,size,sampleRate){
+    const data=new Float32Array(size);
+    return {sampleRate,getChannelData:()=>data};
+  }};
+  const fit=vm.runInNewContext('('+page.slice(page.indexOf('function fitSpeech('),page.indexOf('  function voiceAt('))+')',{ctx});
+  const input=ctx.createBuffer(1,16000,16000);
+  const x=input.getChannelData(0);
+  for(let i=0;i<x.length;i++)x[i]=Math.sin(2*Math.PI*i/80);
+  const y=fit(input,.65).getChannelData(0);
+  assert.equal(y.length,10400);
+  const cycles=y.filter((v,i)=>v>0&&y[i-1]<=0).length;
+  assert.ok(Math.abs(cycles-130)<=1);
+});
