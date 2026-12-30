@@ -15870,7 +15870,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     document.body.append(d)
     d.showModal()
   }
-  function intro5(i=0){
+  function intro5(i=0,muted=false){
     const titles=['Host a session','Make a song click track','Import a Google screenshot']
     const steps=[
       'In Band, tap Host online session. Other players can scan your QR code or enter the four letters and tap Join. Start from Play.',
@@ -15886,7 +15886,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     d.setAttribute('aria-label',titles[i])
     const header=node2('div','','guideHead')
     header.append(node2('strong',titles[i]))
-    const finish=()=>{store.set('bc.tourDone',true);d.close()}
+    const finish=()=>{video.pause();store.set('bc.tourDone',true);d.close()}
     const skip=act(header,'Skip',finish)
     skip.setAttribute('aria-label','Skip tutorial')
     const video=node2('video')
@@ -15899,19 +15899,85 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     const fallback=node2('p',steps[i])
     fallback.hidden=true
     frame.append(fallback)
-    const watch=act(frame,'▶  Watch with sound',()=>{
-      if(!video.src){
-        const ext=video.canPlayType('video/mp4; codecs="avc1.64001f"')?'mp4':'webm'
-        video.src='/tutorials/'+media.name+'.'+ext
+    // Keep the controls inside the dialog so WebView never shows its download menu.
+    video.oncontextmenu=e=>e.preventDefault()
+    video.disablePictureInPicture=true
+    video.muted=muted
+    const controls=node2('div','','guideControls')
+    frame.append(controls)
+    const icons={
+      Play:'M6 4l13 8-13 8z', Pause:'M8 5v14M16 5v14',
+      Replay:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+      Mute:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q6 7 0 14',
+      Unmute:'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6',
+      Expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+      Restore:'M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6'
+    }
+    function label(button,name){
+      button.setAttribute('aria-label',name)
+      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[name]+'"/></svg>'
+    }
+    async function playVideo(){
+      if(!d.open)return
+      try{await video.play()}
+      catch(error){
+        if(!d.open || error.name!=='NotAllowedError' || video.muted)return
+        video.muted=true
+        try{await video.play()}catch{ /* The Play button remains available. */ }
       }
-      video.controls=true
-      video.play().catch(()=>{if(!video.error)watch.hidden=false})
-    },'guideWatch')
-    video.onplay=()=>{watch.hidden=true}
-    video.onended=()=>{video.controls=false;watch.hidden=false;watch.textContent='▶  Replay with sound'}
-    video.onerror=()=>{video.hidden=watch.hidden=true;fallback.hidden=false}
+    }
+    const toggle=()=>video.paused?playVideo():video.pause()
+    const playButton=act(controls,'',toggle)
+    video.onclick=toggle
+    const seek=node2('input')
+    seek.type='range'
+    seek.setAttribute('aria-label','Video position')
+    seek.min=0
+    seek.step=.1
+    seek.value=0
+    seek.disabled=true
+    seek.oninput=()=>{video.currentTime=Number(seek.value)}
+    const time=node2('span','0:00')
+    controls.append(seek,time)
+    const sound=act(controls,'',()=>{video.muted=!video.muted})
+    const expand=act(controls,'',()=>{
+      label(expand,d.classList.toggle('guideExpanded')?'Restore':'Expand')
+    })
+    label(expand,'Expand')
+    function syncButtons(){
+      label(playButton,video.ended?'Replay':video.paused?'Play':'Pause')
+      label(sound,video.muted?'Unmute':'Mute')
+    }
+    syncButtons()
+    video.onplay=video.onpause=video.onended=video.onvolumechange=syncButtons
+    video.ondurationchange=()=>{
+      seek.disabled=!Number.isFinite(video.duration)
+      if(!seek.disabled)seek.max=video.duration
+    }
+    video.ontimeupdate=()=>{
+      seek.value=video.currentTime
+      time.textContent=Math.floor(video.currentTime/60)+':'+String(Math.floor(video.currentTime%60)).padStart(2,'0')
+    }
+    const ext=video.canPlayType('video/mp4; codecs="avc1.64001f"')?'mp4':'webm'
+    const base=androidBuild?'https://bandclick-rwdl.onrender.com':''
+    let offline=!!media.clip && !navigator.onLine
+    function startVideo(){
+      video.src=offline?'data:video/webm;base64,'+media.clip:base+'/tutorials/'+media.name+'.'+ext
+      playVideo()
+    }
+    video.onerror=()=>{
+      if(!d.open)return
+      if(media.clip && !offline){
+        offline=true
+        startVideo()
+        return
+      }
+      d.classList.remove('guideExpanded')
+      video.hidden=controls.hidden=true
+      fallback.hidden=false
+    }
     const nav=node2('div','','guideNav')
-    const goTo=n=>{video.pause();d.close();intro5(n)}
+    const goTo=n=>{video.pause();d.close();intro5(n,video.muted)}
     if(i)act(nav,'Back',()=>goTo(i-1))
     nav.append(node2('span',(i+1)+' / 3'))
     act(nav,i===2?'Finish':'Next  →',()=>i===2?finish():goTo(i+1),'go')
@@ -15920,7 +15986,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     d.oncancel=finish
     document.body.append(d)
     d.showModal()
-    watch.focus({preventScroll:true})
+    startVideo()
   }
   const paths5=[
     'M6 3v9a6 6 0 0 0 12 0V3M12 18v5M2 6v4M22 6v4',
@@ -15992,7 +16058,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     act(d,'Close',()=>d.close(),'wide go')
   },'wide')
   act(about5,'Backup & restore',backup5,'wide')
-  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC6 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
+  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC7 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
   if(!store.get('bc.tourDone',false))welcome5()
   window.back5=()=>{
     if(!prefs5.hidden){back5.click();return true}
@@ -16285,9 +16351,16 @@ body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMen
 .guideHead,.guideNav{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .guideHead strong{font-size:clamp(15px,4.6vw,20px);letter-spacing:-.4px}
 .guideHead button{border:0;background:transparent;color:#c9cec4;font-weight:500}
-.guideFrame{position:relative;display:grid;place-items:center;min-height:0;flex:1}
-.guideFrame video{position:absolute;width:100%;height:100%;object-fit:contain}
-.guide5 .guideWatch{position:absolute;bottom:5%;background:#10110fef;color:white;border:1px solid #cdff42;box-shadow:0 5px 22px #0006;border-radius:50px;font-size:15px;padding:11px 20px}
+.guideFrame{position:relative;display:flex;flex-direction:column;min-height:0;flex:1}
+.guideFrame video{width:100%;min-height:0;flex:1;object-fit:contain;cursor:pointer;-webkit-touch-callout:none}
+.guideControls{display:flex;align-items:center;gap:6px;color:#e4e7df;font-size:13px;font-variant-numeric:tabular-nums}
+.guideControls input[type=range]{flex:1;min-width:0;width:0;height:36px;padding:0;accent-color:#c8ff55;touch-action:pan-y}
+.guideControls button{display:grid;place-items:center;min-width:40px;padding:0;color:inherit;border:none;background:transparent}
+.guideControls button[aria-label=Unmute]{color:#c8ff55}
+.guideControls svg{width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.sheet5.guide5.guideExpanded[open]{display:flex;width:100vw;height:100dvh;padding-inline:0}
+.guideExpanded .guideHead,.guideExpanded .guideNav{display:none}
+.guideExpanded .guideControls{padding-inline:10px}
 .guide5 [hidden]{display:none}
 .guideNav span{color:#c5c7bf;font-variant-numeric:tabular-nums;padding:0 6px}
 .guideNav button{min-width:25%}
@@ -16295,7 +16368,7 @@ body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMen
 @media(max-height:460px) and (orientation:landscape){
  .guide5[open]{display:grid;width:min(100%,650px);grid-template-columns:45% 1fr;grid-template-rows:1fr 1fr}
  .guideFrame{grid-column:1;grid-row:1 / 3;height:100%}
- .guide5 .guideWatch{font-size:12px;padding:6px}
+ .guideControls{gap:1px}
 }
 
 .row5,.prefs5 .check{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}

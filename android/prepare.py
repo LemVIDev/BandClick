@@ -40,10 +40,7 @@ items = re.findall(r"\{poster:'[^']+',clip:'[^']+'\}",old)
 if len(items)!=3:
     sys.exit("Missing offline media")
 for name,item in zip(["Host","Click-Track","Import"],items):
-    replace_once(re.search(r"\{poster:'[^']+',name:'"+name+r"'\}",page)[0],item)
-start = "        const ext=video.canPlayType("
-end = "      }\n      video.controls=true"
-replace_once(page[page.index(start):page.index(end,page.index(start))],
-             old[old.index("        const name=['Host','Click-Track','Import'][i]"):old.index(end,old.index(start))])
+    online = re.search(r"\{poster:'[^']+',name:'"+name+r"'\}",page)[0]
+    replace_once(online,item[:-1]+",name:'"+name+"'}")
 (assets/"index.html").write_text(page)
 print("Prepared Android client with offline tutorials and OCR.")
