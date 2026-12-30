@@ -15722,29 +15722,83 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     }
     render()
   }
-  function ear5(p){
-    const names=['Minor third','Major third','Perfect fourth','Perfect fifth'],intervals=[3,4,5,7]
-    const stats=store.get('bc.ear',{hits:0,total:0})
-    let round=0,score=0
-    const box=group5(p)
-    function next(){
-      box.replaceChildren(node2('strong','Interval recognition · '+(round+1)+' / 10'))
-      const root=Math.floor(Math.random()*12),which=Math.floor(Math.random()*4)
-      const listen=()=>hearLesson([48+root,48+root+intervals[which]],.72)
-      act(box,'▶ Listen again',listen,'wide go')
-      const grid=group5(box,'two','Which interval did you hear?')
-      names.forEach((n,i)=>act(grid,n,()=>{
-        grid.querySelectorAll('button').forEach(b=>b.disabled=true)
-        const ok=i===which
-        round++;stats.total++;if(ok){score++;stats.hits++}
-        store.set('bc.ear',stats)
-        box.append(node2('p',(ok?'Correct! ':'Answer · ')+names[which]+' · '+intervals[which]+' semitones'),node2('strong','Score '+score+'/'+round+' · All time '+stats.hits+'/'+stats.total))
-        act(box,round===10?'New quiz':'Next question',()=>{if(round===10)round=score=0;next()},'wide go')
-        board5(box,root,[0,intervals[which]])
-      }))
-      listen()
+  function earDeck5(chords,types){
+    function shuffled(values){
+      const copy=values.slice()
+      for(let i=copy.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1))
+        ;[copy[i],copy[j]]=[copy[j],copy[i]]
+      }
+      return copy
     }
-    act(box,'Start 10 questions',next,'wide go')
+    const roots=shuffled(Array.from({length:12},(_,n)=>n))
+    const pool=chords?types:roots
+    return shuffled(pool).slice(0,10).map((answer,i)=>{
+      const root=chords?roots[i]:answer
+      const options=shuffled(pool.filter(t=>t!==answer)).slice(0,3)
+      const notes=chords?answer.ivs.map(v=>48+root+v):[60+root]
+      return {root,answer,notes,choices:shuffled([answer,...options])}
+    })
+  }
+  function ear5(p){
+    const modes=group5(p,'earModes5')
+    const box=group5(p)
+    const sessions=[null,null]
+    function select(mode){
+      hushLesson()
+      const chords=mode===1
+      const key=chords?'bc.ear.chord':'bc.ear.note'
+      const stats=store.get(key,{hits:0,total:0})
+      ;[...modes.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+      function start(){
+        sessions[mode]={deck:earDeck5(chords,labTypes),index:0,score:0}
+        show()
+      }
+      function show(){
+        const game=sessions[mode]
+        const q=game.deck[game.index]
+        const title=t=>chords?note2(q.root)+t.sym:note2(t)
+        const listen=()=>hearLesson(q.notes,0)
+        box.replaceChildren(node2('strong',(chords?'Chord':'Note')+' recognition · '+(game.index+1)+' / '+game.deck.length))
+        act(box,'▶ Listen again',listen,'wide go')
+        const grid=group5(box,'two earAnswers5',chords?'What chord is playing?':'What note is playing?')
+        const answered=()=>q.pick!==undefined
+        const buttons=q.choices.map(choice=>{
+          const b=act(grid,title(choice),()=>{
+            if(answered())return
+            q.pick=choice
+            stats.total++
+            if(choice===q.answer){game.score++;stats.hits++}
+            store.set(key,stats)
+            feedback()
+          })
+          if(chords)b.append(node2('small',chordTitle(choice)))
+          return b
+        })
+        function feedback(){
+          buttons.forEach((b,i)=>{
+            b.disabled=true
+            if(q.choices[i]===q.answer)b.classList.add('go')
+          })
+          const result=node2('p',(q.pick===q.answer?'Correct! ':'Answer · ')+title(q.answer))
+          if(chords)result.append(' · '+q.notes.map(note2).join(' – '))
+          result.setAttribute('role','status')
+          box.append(result,node2('strong','Score '+game.score+'/'+(game.index+1)+' · All time '+stats.hits+'/'+stats.total))
+          if(game.index===game.deck.length-1)act(box,'New quiz',start,'wide go')
+          else act(box,'Next question',()=>{game.index++;show()},'wide go')
+          if(chords)board5(box,q.root,q.answer.ivs)
+        }
+        if(answered())feedback()
+        else listen()
+      }
+      if(sessions[mode])show()
+      else {
+        box.replaceChildren(node2('p',chords?'Listen to a chord and choose its name. All four choices share the same root.':'Listen to a single note and choose its name.'))
+        act(box,'Start 10 questions',start,'wide go')
+      }
+    }
+    ;['Note','Chord'].forEach((name,i)=>act(modes,name,()=>select(i)))
+    select(1)
   }
   function converter5(p){
     const tabs=group5(p,'row5 convertTabs5'),body=group5(p,'convert5')
@@ -15812,7 +15866,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     'Pick an instrument, root and chord type. Tap a shape to hear it. × means muted, 0 means open. Swipe the fretboard to explore higher positions.',
     'Pick a scale and tap notes to listen. Start slowly with the practice metronome and increase the tempo as you get comfortable.',
     'Transpose changes key. Capo keeps the original sound with different shapes. For example, play C at fret 2 to sound D. Easy Chords ranks positions by common open shapes.',
-    'Hear two notes, then choose their distance. A perfect fifth spans seven semitones. Replay as often as you like.',
+    'Choose Note to identify one pitch or Chord to identify a chord type. Each quiz has ten randomized questions. Listen again repeats the same sound. Each mode keeps its own score.',
     'Choose a key to see suggested chords. Tap to add, drag the grip to reorder and set beats for each chord. Change the key to add other chords. Save by name.',
     'Tap a key to see related chords. Move clockwise by fifths. Select a degree to hear its chord and explore the notes.',
     'Select Songs for an arrangement or Metronome for a steady pulse. Set the count-in and tap Start. Tap a part to start there.',
@@ -16379,6 +16433,12 @@ body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMen
 body.reduce5 *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 #tab-tuner #toolTiles button{align-items:center;justify-content:center;gap:9px;min-height:120px;text-align:center;padding:12px;font-size:16px;line-height:1.2;border-radius:18px}
 #toolTiles svg{width:40px;height:40px;stroke:var(--accent);fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.earModes5{display:flex;padding:4px;background:var(--surface-2);border-radius:14px;gap:4px}
+.earModes5 button{flex:1;background:transparent;border:none;font-weight:700}
+.earModes5 button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.earAnswers5 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:68px;font-size:20px;font-weight:700;padding:9px 3px}
+.earAnswers5 small{color:inherit;opacity:.8;font-size:13px;font-weight:500}
+.earAnswers5 button.go:disabled{opacity:1}
 #toolTiles{margin-top:16px}
 #tab-tuner.full5{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:20px}
 #digit5,.big5{font-size:clamp(42px,11vw,64px);color:var(--accent);font-weight:800;text-align:center}
