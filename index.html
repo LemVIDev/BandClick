@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="starting">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,6 +7,9 @@
 <title>BandClick</title>
 <link rel="icon" href="data:,">
 <style>
+/* Keep the first paint dark until the last inline styles are parsed. */
+html { background: #10110f }
+html.starting body { visibility: hidden }
 /* Embedded Latin font subsets.
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
@@ -13101,6 +13104,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!isCurrent(id)) return;
       worker = await Tesseract.createWorker('eng', Tesseract.OEM.LSTM_ONLY, {
         workerPath: '/ocr/worker.min.js', corePath: '/ocr/', langPath: '/ocr/',
+        // Android packages the uncompressed language file. The web server serves gzip.
+        gzip: !androidBuild,
         workerBlobURL: false,
         errorHandler: scanFailed,
         logger: m => {
@@ -16322,8 +16327,10 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     act(d,'Close',()=>d.close(),'wide go')
   },'wide')
   act(about5,'Backup & restore',backup5,'wide')
-  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC7 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
-  if(!store.get('bc.tourDone',false))welcome5()
+  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC8 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(!store.get('bc.tourDone',false))welcome5()
+  },{once:true})
   window.back5=()=>{
     if(!prefs5.hidden){back5.click();return true}
     if(toolTab.classList.contains('on')&&!$('toolWork').hidden){toolsHome();return true}
@@ -16857,5 +16864,8 @@ dialog.welcome5{
 
 #welcomeReplayHint{display:block;margin-top:5px;color:#bbc1b6;font-size:14px;line-height:1.5}
 #welcomeReplayHint span{display:block;color:#e3eadc;font-weight:600}
-</style></body>
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('starting'),{once:true})
+</script></body>
 </html>

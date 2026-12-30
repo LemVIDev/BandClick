@@ -9,8 +9,8 @@ android {
         applicationId = "com.lemvi.bandclick"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.0.0-rc7"
+        versionCode = 11
+        versionName = "2.0.0-rc8"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

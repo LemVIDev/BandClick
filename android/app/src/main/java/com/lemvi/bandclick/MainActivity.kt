@@ -171,7 +171,13 @@ class MainActivity : Activity() {
                 if (request.url.toString().startsWith(HOME + "ocr/") &&
                     path.matches(Regex("/ocr/[A-Za-z0-9._-]+"))) {
                     val mime = if (path.endsWith(".js")) "application/javascript" else "application/octet-stream"
-                    return WebResourceResponse(mime, null, assets.open(path.drop(1)))
+                    // A missing scanner asset must fail the request without killing WebView.
+                    return try {
+                        WebResourceResponse(mime, null, assets.open(path.drop(1)))
+                    } catch (_: java.io.IOException) {
+                        WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                            emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                    }
                 }
                 if (!request.isForMainFrame || request.url.buildUpon().fragment(null).build().toString() != HOME)
                     return null

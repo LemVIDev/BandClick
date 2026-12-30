@@ -1,4 +1,5 @@
 """Generate Android assets from the web client and the verified, public RC6 baseline."""
+import gzip
 import hashlib
 import re
 import sys
@@ -23,8 +24,13 @@ if hashlib.sha256(baseline.read_bytes()).hexdigest()!=digest:
     sys.exit("Wrong baseline APK. Supply the original signed RC6.")
 with zipfile.ZipFile(baseline) as z:
     old = z.read("assets/index.html").decode()
+    # Android's asset packager strips .gz. Use the final name even in local tests.
+    ocr = assets / "ocr"
+    ocr.mkdir(exist_ok=True)
+    (ocr / "eng.traineddata.gz").unlink(missing_ok=True)
+    (ocr / "eng.traineddata").write_bytes(gzip.decompress(z.read("assets/ocr/eng.traineddata.gz")))
     for name in z.namelist():
-        if name.startswith("assets/ocr/"):
+        if name.startswith("assets/ocr/") and not name.endswith(".gz"):
             z.extract(name, assets.parent)
 page = (here.parent/"index.html").read_text()
 def replace_once(src,dst):
