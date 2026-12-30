@@ -16660,6 +16660,8 @@ label>.bc-choice{margin-top:6px}
 label.inline .bc-choice{width:auto;min-width:100px;margin:0}
 #editor>.bc-choice{margin-top:12px}
 #songSelect+.bc-choice{font:700 21px/1.17 var(--font);letter-spacing:-.8px;background:none;border:0;padding:0;min-height:32px;opacity:1}
+#songSelect+.bc-choice span{min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:visible}
+#songSelect+.bc-choice small{display:block;margin-top:3px;color:var(--muted);font:500 15px/1.3 var(--font);letter-spacing:normal}
 #finderMode+.bc-choice{width:auto;color:var(--accent);background:none;border:0;padding:0;font-size:14px}
 #communityLibrary{background:var(--bg)!important;border-color:var(--line-strong)!important;color:var(--text)!important}
 #communityLibrary .bc-choice{margin:6px 0}
@@ -16738,7 +16740,12 @@ label.inline .bc-choice{width:auto;min-width:100px;margin:0}
     trigger.append(caption);
     function sync() {
       const text = select.selectedOptions[0]?.label || title;
-      if (caption.textContent !== text) caption.textContent = text;
+      const parts = select.id === 'songSelect' && text.match(/^(.+?)\s+[—–-]\s+(.+)$/);
+      if (parts) {
+        const artist = document.createElement('small');
+        artist.textContent = parts[2];
+        caption.replaceChildren(parts[1],artist);
+      } else if (caption.childElementCount || caption.textContent !== text) caption.textContent = text;
       trigger.disabled = select.disabled;
       trigger.setAttribute('aria-label',title + ': ' + text);
       trigger.classList.toggle('hide',select.classList.contains('hide'));
