@@ -118,3 +118,15 @@ enum Scan {
         return song.valid ? song : nil
     }
 }
+
+struct SongBackup: Decodable {
+    let format: String
+    let songs: [Song]
+    func additions(to existing:[Song]) -> [Song]? {
+        guard format == "BC5", !songs.isEmpty, songs.count <= 1000,
+              songs.allSatisfy({ $0.valid && $0.plain != true }) else { return nil }
+        var added = [Song]()
+        for song in songs where !existing.contains(song) && !added.contains(song) { added.append(song) }
+        return added
+    }
+}

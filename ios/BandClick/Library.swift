@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import SwiftUI
 import PhotosUI
 import Vision
@@ -40,6 +41,7 @@ struct Library: View {
                     .frame(maxWidth:.infinity,minHeight:40)
             }.buttonStyle(.bordered).disabled(scanning)
             Text("Include BPM and one part per row, like “Verse 8 bars”. Review the timing before saving.").font(.footnote).foregroundStyle(.secondary)
+            ImportSongs(songs:$songs)
             if let error { Text(error).foregroundStyle(.orange) }
             ForEach(songs.indices,id:\.self) { i in
                 let song = songs[i]
@@ -142,6 +144,46 @@ struct Editor: View {
                     Button("Save") { save(song); dismiss() }.disabled(!song.valid)
                 }
             }
+        }
+    }
+}
+
+struct ImportSongs: View {
+    @Binding var songs: [Song]
+    @State private var picking = false
+    @State private var additions = [Song]()
+    @State private var message = ""
+    var body: some View {
+        VStack(alignment:.leading) {
+            Button("Import songs from backup",systemImage:"square.and.arrow.down") { picking = true }
+            if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
+        }
+        .fileImporter(isPresented:$picking,allowedContentTypes:[.json]) { result in
+            do {
+                let url = try result.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let file = try FileHandle(forReadingFrom:url)
+                defer { try? file.close() }
+                let data = try file.read(upToCount:2_000_001) ?? Data()
+                guard data.count <= 2_000_000,
+                      let items = try JSONDecoder().decode(SongBackup.self,from:data).additions(to:songs) else {
+                    message = "Choose a BandClick backup under 2 MB with valid song timings."
+                    return
+                }
+                additions = items
+                message = items.isEmpty ? "These songs are already in your library." : ""
+            } catch { message = "Couldn’t read this backup. Use a BandClick JSON export." }
+        }
+        .alert("Add \(additions.count) songs?",isPresented:Binding(get:{!additions.isEmpty},set:{_ in})) {
+            Button("Cancel",role:.cancel) { additions = [] }
+            Button("Add songs") {
+                message = "Added \(additions.count) songs."
+                songs.append(contentsOf:additions)
+                additions = []
+            }
+        } message: {
+            Text("Adds song parts and timing only. Existing songs stay in your library. Setlists, cues and progressions are skipped.")
         }
     }
 }

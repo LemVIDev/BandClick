@@ -41,8 +41,20 @@ jobs:
           ditto -ck --keepParent build/Build/Products/Release-iphonesimulator/BandClick.app Simulator.zip
           xcodebuild -project BandClick.xcodeproj -scheme BandClick -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           ditto -ck --keepParent build/Build/Products/Release-iphoneos/BandClick.app UnsignedDevice.zip
-          ditto -ck --keepParent BandClick.xcodeproj Project.zip
+          for clip in Host Click-Track Import; do
+            test -s "build/Build/Products/Release-iphoneos/BandClick.app/$clip.mp4"
+          done
+          zip -qr Project.zip BandClick.xcodeproj BandClick/Info.plist
       - uses: actions/upload-artifact@v4
         with:
           name: BandClick-iOS
           path: ios/*.zip
+      - name: Launch on iPhone simulator
+        timeout-minutes: 5
+        run: bash simulator-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: ios/*.png
+          if-no-files-found: ignore
