@@ -48,5 +48,5 @@ Read BandClick-Memory.md first. Check remote main and releases for changes from 
 ## Web home screen icon
 The web server serves BandClick PNGs and the web app manifest from /icons/. Existing users may need to remove and recreate the browser shortcut. Android RC8 remains unchanged.
 
-## RC9 candidate
-Android 2.0.0-rc9 (12) and shared web client add first-launch charts, backing readiness, offset controls, opt-in online audio relay and timed setlists. The relay needs the updated server and clients. The Android download stays pinned to the previous verified APK until RC9 passes owner signing and verification.
+## RC9 release
+Android 2.0.0-rc9 (12) and shared web client add first-launch charts, backing readiness, offset controls, opt-in online audio relay and timed setlists. The relay needs the updated server and clients. Owner-approved run 52735551214 signed versionCode 12 from 93a5fc1. Both certificates and the public APK and checksum on bb8e6c8 were verified. No native iOS release.
