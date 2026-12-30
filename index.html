@@ -706,6 +706,8 @@ body.onstage { overflow: hidden; }
 #practice label span{color:var(--muted);font-weight:400}
 #practice input[type=range]{display:block;width:100%;margin:6px 0 0}
 #practice .beatStep{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+#practice #offset2{grid-area:1/2/3/3;height:100%}
+#practice .beatStep button{font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 3px}
 #practice button,#sendFile,#transferInfo button{padding:0 9px;min-height:44px;font-size:14px}
 #practice .beatStep button,#practice #testTrack,#practice #chooseTrack{margin-top:0;color:var(--accent);background:var(--accent-soft)}
 #practice #clearTrack{margin:0}
@@ -15403,7 +15405,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
   put($('tab-play'),`<details class="suite" id="gig"><summary>Live setlist</summary><p id="gigHint">Add songs in performance order.</p>
   <div id="lineup"></div>
-  <div class="two"><button id="enqueue">+ Current song</button><button id="nextSong">Next song →</button></div>
+  <div class="two"><button id="enqueue">+ Add songs</button><button id="nextSong">Next song →</button></div>
   <button id="runGig" class="wide go">▷ Play setlist</button>
   <small>Play setlist starts from the top. Each gap runs before the next count-in. Stop cancels automatic playback.</small></details>
   <details class="suite" id="practice"><summary>Practice & backing track</summary>
@@ -15417,7 +15419,9 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     <label for="offset2">First downbeat <span>seconds</span></label>
     <div class="beatStep"><button id="beatEarlier" aria-label="Subtract 0.1 seconds">− 0.1</button>
     <input type="number" step=".01" inputmode="decimal" min="0" id="offset2" value="0.00">
-    <button id="beatLater" aria-label="Add 0.1 seconds">+ 0.1</button></div>
+    <button id="beatLater" aria-label="Add 0.1 seconds">+ 0.1</button>
+    <button id="fineEarlier" aria-label="Subtract 0.01 seconds">− 0.01</button>
+    <button id="fineLater" aria-label="Add 0.01 seconds">+ 0.01</button></div>
     <small>Set the time of beat one in the recording. A higher value skips more of the intro.</small>
     <button class="wide" id="testTrack">▷ Preview start · 4s</button>
     <label>Track volume <b id="trackLevel"></b><input type="range" min="0" max="100" id="trackVol"></label>
@@ -15470,7 +15474,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
   function drawGig(){
     const list=$('lineup');list.replaceChildren()
-    $('gigHint').textContent=queue2.length?queue2.length+' song'+(queue2.length===1?'':'s')+' · Drag to reorder. Tap a title to select.':'Add a song from the Play tab to get started.'
+    $('gigHint').textContent=queue2.length?queue2.length+' song'+(queue2.length===1?'':'s')+' · Drag to reorder. Tap a title to select.':'Choose songs from My Songs to get started.'
     $('runGig').disabled=$('nextSong').disabled=!queue2.length||role==='member'
     queue2.forEach((id,i)=>{
       const song=songs.find(s=>s.gigId===id)
@@ -15506,11 +15510,62 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   }
   $('runGig').onclick=()=>selectGig(0,true,true)
   $('enqueue').onclick=()=>{
-    if(role==='member')return
-    const s=currentSong()
-    if(s.plain||!songs.includes(s))return toast2('Select a saved song first.')
-    if(!s.gigId){s.gigId=crypto.randomUUID();if(!saveSongs())return toast2('Unable to store this song.')}
-    queue2.push(s.gigId);gaps.push(5);drawGig()
+    if(role==='member')return toast2('Only the host can edit the live setlist.')
+    const d=sheet5('My Songs','Select songs in the order you want to add them.')
+    d.id='gigPicker'
+    d.setAttribute('aria-label','Add songs to live setlist')
+    const search=node2('input'),list=node2('div','','gigResults'),actions=node2('div','','two')
+    search.type='search';search.placeholder='Search by song or artist'
+    search.setAttribute('aria-label',search.placeholder)
+    d.append(search,list,actions)
+    const selected=new Set()
+    act(actions,'Cancel',()=>d.close())
+    const add=act(actions,'Add songs',()=>{
+      if(role==='member'||!selected.size)return
+      const picks=[...selected]
+      if(picks.some(song=>!songs.includes(song))){d.close();return toast2('Library changed. Choose songs again.')}
+      const fresh=picks.filter(song=>!song.gigId)
+      for(const song of fresh)song.gigId=crypto.randomUUID()
+      if(fresh.length&&!saveSongs()){
+        for(const song of fresh)delete song.gigId
+        d.querySelector('p').textContent='Unable to save. Check device storage.'
+        return
+      }
+      if(draft&&fresh.includes(songs[draftIdx]))draft.gigId=songs[draftIdx].gigId
+      for(const song of picks){queue2.push(song.gigId);gaps.push(5)}
+      drawGig();d.close()
+    },'go')
+    function refresh(){
+      const order=[...selected]
+      add.disabled=!order.length
+      add.textContent=order.length?'Add '+order.length+(order.length===1?' song':' songs'):'Add songs'
+      for(const [song,button] of rows){
+        const i=order.indexOf(song)
+        button.setAttribute('aria-pressed',i>=0)
+        button.lastChild.textContent=i<0?'+':String(i+1)
+      }
+    }
+    const rows=new Map()
+    function filter(){
+      const term=search.value.trim().toLowerCase()
+      list.replaceChildren();rows.clear()
+      for(const song of songs){
+        if(!song.name.toLowerCase().includes(term))continue
+        const btn=act(list,'',()=>{
+          if(selected.has(song))selected.delete(song);else selected.add(song)
+          refresh()
+        })
+        const [name,...artist]=song.name.split(' — ')
+        const title=node2('span',name)
+        title.append(node2('small',[...artist,song.bpm+' BPM'].join(' · ')))
+        btn.append(title,node2('b'))
+        rows.set(song,btn)
+      }
+      if(!rows.size)list.append(node2('p','No matching songs.'))
+      refresh()
+    }
+    search.oninput=filter
+    filter()
   }
   $('gig').ontoggle=drawGig;$('nextSong').onclick=()=>selectGig(queuePos+1)
   const nextGig=act(q('.stage-head'),'Next song',()=>selectGig(queuePos+1,true,!!play?.request2.o.setlist))
@@ -15586,8 +15641,9 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   $('clearTrack').onclick=()=>{cancelTransfer();resetTrack()}
   $('chooseTrack').onclick=()=>$('backFile').click()
   $('shareTrack').onclick=()=>$('sendFile').click()
-  $('beatEarlier').onclick=()=>{clearCheck();readOffset(-.1)}
-  $('beatLater').onclick=()=>{clearCheck();readOffset(.1)}
+  for(const [id,delta] of Object.entries({beatEarlier:-.1,beatLater:.1,fineEarlier:-.01,fineLater:.01})){
+    $(id).onclick=()=>{clearCheck();readOffset(delta)}
+  }
   $('offset2').onchange=()=>{clearCheck();readOffset()}
   const fileDigest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('')
   async function loadTrack(blob,name,expected,offset=0,transfer=null){
@@ -16831,6 +16887,16 @@ body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMen
 .box5,.sheet5{background:var(--surface);padding:15px;border-radius:18px;color:var(--text);border:1px solid var(--line);margin:12px 0}
 .box5>*+*,.more5>*,.sheet5 button{margin-top:10px}
 .sheet5{margin:auto auto 0;width:min(520px,100%);max-height:85dvh;overscroll-behavior:contain;padding:24px 20px max(22px,env(safe-area-inset-bottom))}
+#gigPicker[open]{display:flex;flex-direction:column;overflow:hidden}
+#gigPicker p{font-size:14px;color:var(--muted);margin:6px 0 12px}
+#gigPicker input{width:100%;flex:none;min-height:46px;padding:10px 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px}
+.gigResults{overflow:auto;overscroll-behavior:contain;min-height:0;margin:6px 0}
+.gigResults button{display:flex;width:100%;align-items:center;text-align:left;justify-content:space-between;padding:12px;gap:10px;border:1px solid transparent}
+.gigResults button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.gigResults span{overflow-wrap:anywhere}
+.gigResults small{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:3px}
+.gigResults b{flex:none;min-width:28px;line-height:28px;border-radius:18px;text-align:center;background:var(--bg);color:var(--accent)}
+.gigResults [aria-pressed=true] b{background:var(--accent);color:var(--accent-ink)}
 .sheet5::backdrop{background:#000b}
 .sheet5 p{line-height:1.55}
 .sheet5.guide5{width:min(100%,460px);height:min(100dvh,900px);max-width:100vw;max-height:100dvh;margin:auto;padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));background:#0a0d09;border:0;color:#fafbf5}
