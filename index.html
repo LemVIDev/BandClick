@@ -15879,8 +15879,13 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     return targets.slice(0,10).map((answer,i)=>{
       const root=chords?roots[i]:answer
       const options=shuffled(pool.filter(t=>t!==answer)).slice(0,3)
+      const choiceRoots=new Map([[answer,root]])
+      if(chords){
+        const available=shuffled(roots.filter(r=>r!==root))
+        for(const option of options)choiceRoots.set(option,available.pop())
+      }
       const notes=chords?answer.ivs.map(v=>48+root+v):[60+root]
-      return {root,answer,notes,choices:shuffled([answer,...options])}
+      return {root,answer,notes,choiceRoots,choices:shuffled([answer,...options])}
     })
   }
   function ear5(p){
@@ -15911,7 +15916,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       function show(){
         const game=sessions.get(key)
         const q=game.deck[game.index]
-        const title=t=>chords?note2(q.root)+t.sym:note2(t)
+        const title=t=>chords?note2(q.choiceRoots.get(t))+t.sym:note2(t)
         const listen=()=>hearLesson(q.notes,0)
         box.replaceChildren(node2('strong',(chords?'Chord':'Note')+' recognition · '+(game.index+1)+' / '+game.deck.length))
         act(box,'▶︎ Listen again',listen,'wide go')
@@ -15956,7 +15961,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       }
       if(sessions.has(key))show()
       else {
-        box.replaceChildren(node2('p',chords?level.tip+' Choose from '+level.count+' chords with the same root.':'Listen to a single note and choose its name.'))
+        box.replaceChildren(node2('p',chords?level.tip+' Choose from four chords with different roots.':'Listen to a single note and choose its name.'))
         act(box,'Start 10 questions',start,'wide go')
       }
     }

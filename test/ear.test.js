@@ -29,6 +29,10 @@ test('difficulty limits targets and choices without repeating a root',()=>{
       assert.equal(q.choices.length,4)
       assert.equal(new Set(q.choices).size,4)
       assert.ok(q.choices.includes(q.answer))
+      assert.equal(q.choiceRoots.get(q.answer),q.root)
+      const roots=q.choices.map(t=>q.choiceRoots.get(t))
+      assert.equal(new Set(roots).size,4)
+      assert.ok(roots.every(r=>Number.isInteger(r) && r>=0 && r<12))
       assert.ok(q.choices.every(t=>!level.ids || level.ids.includes(t.id)))
     }
   }
