@@ -373,7 +373,7 @@ test('two tempos, final section, numeric titles and ranges',()=>{
 })
 test('each offline voice supplies all the same labels and counts',()=>{
  const keys=id=>Object.keys(JSON.parse(page.split('id="'+id+'">')[1].split('</script>')[0])).sort()
- for(const name of ['voiceAwb','voiceRms']) assert.deepEqual(keys(name),keys('voiceData'))
+ for(const name of ['voiceAwb','voiceRms','voiceCalm']) assert.deepEqual(keys(name),keys('voiceData'))
 })
 
 test('first launch seeds editable charts once and keeps pickup timing after reload', () => {
