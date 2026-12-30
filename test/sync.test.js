@@ -249,7 +249,7 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
   }
   const settings = { sound:'click', click:true, voice:true, latency:0, voiceLead:500 };
   const env = {
-    T, ctx, settings, atob, store:{get:()=>({})}, document:{hidden:false}, window:{}, nextGig:{}, role:"solo",queue2:[],bus:()=>ctx.destination,attachTrack(){},nativeControl(){},speakMemo(){},backNode:null, $: () => ({ classList:{contains:()=>false}, textContent:data }), nowMs: () => ctx.currentTime*1000,
+    T, ctx, settings, atob, store:{get:()=>({})}, document:{hidden:false}, window:{}, nextGig:{}, role:"solo",queue2:[],bus:()=>ctx.destination,attachTrack(){},refreshTrack(){},nativeControl(){},speakMemo(){},backNode:null, $: () => ({ classList:{contains:()=>false}, textContent:data }), nowMs: () => ctx.currentTime*1000,
     performance:{ now: () => ctx.currentTime*1000 }, clearInterval() {}, setInterval() {},
     ensureAudio() {}, setPlayingUI() {}, prepareStage() {}, showStage() {}, navigator:{}
   };
@@ -395,4 +395,34 @@ test('first launch seeds editable charts once and keeps pickup timing after relo
   assert.deepEqual(launch(),first);
   data.delete('bc.songs');
   assert.equal(launch()[0].name,'Sample song');
+});
+
+test('backing follows count-in, part seek, practice speed and a late join', () => {
+  const starts = [];
+  const audio = {duration:60};
+  const ctx = {currentTime:1, createBufferSource:()=>({
+    playbackRate:{}, connect(){}, start(at,offset){starts.push([at,offset,this.playbackRate.value])}
+  })};
+  const env = {T,ctx,role:'member',backing:{id:'track',audio},settings:{latency:100},mix2:{backing:70},
+    refreshTrack(){},clearCheck(){},bus(){},toast2(){}};
+  vm.runInNewContext(page.slice(page.indexOf('  function attachTrack('),page.indexOf('  function playOptions(')),env);
+  const song=T.normalize({bpm:60,beats:4,den:4,sections:[{bars:2},{bars:4}]});
+  const state={song,startCtx:3,fromBar:3};
+  const opts={countIn:1,firstBeat:0.1,rate:0.5,audioId:'track'};
+  env.attachTrack(state,opts);
+  assert.deepEqual(starts,[[6.9,4.1,0.5]]);
+  ctx.currentTime=8;
+  env.attachTrack(state,opts);
+  assert.ok(Math.abs(starts[1][1]-(4.1+(8.015-6.9)*0.5))<1e-6);
+  env.attachTrack(state,{...opts,audioId:'different'});
+  assert.equal(starts.length,2);
+});
+
+test('moving setlist entries carries gaps and preserves the selected occurrence', () => {
+  const env={queue2:['one','two','one'],gaps:[3,8,5],queuePos:2,drawGig(){}};
+  vm.runInNewContext(page.slice(page.indexOf('  function moveGig('),page.indexOf('  function drawGig(')),env);
+  env.moveGig(0,2);
+  assert.deepEqual(env.queue2,['two','one','one']);
+  assert.deepEqual(env.gaps,[8,5,3]);
+  assert.equal(env.queuePos,1);
 });

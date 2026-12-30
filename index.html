@@ -679,6 +679,44 @@ body.onstage { overflow: hidden; }
 .toolgrid b{font-size:24px;letter-spacing:-1px}
 #toolReturn{margin-bottom:16px;background:none;padding:0}
 .suite{margin:14px 0;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+#lineup{position:relative}
+#gig .gigRow{padding:4px 0}
+#gig .gigSong{display:flex;align-items:center;background:var(--bg);border-radius:12px;padding:4px;border:1px solid var(--line)}
+#gig .gigRow button{margin:0;min-height:44px;background:transparent;padding:0 6px;min-width:34px}
+#gig .gigTitle{flex:1;text-align:left;font-size:15px;overflow-wrap:anywhere;font-weight:650;color:var(--text)}
+#gig .gigTitle[aria-pressed=true]{color:var(--accent)}
+#gig .gigTitle small{margin:0;font-weight:400}
+#gig .grip5{font-size:21px}
+#gig .gigGap{display:flex;gap:8px;align-items:center;justify-content:center;color:var(--muted);font-size:13px;margin:7px 0 0}
+#gig .gigGap input{width:65px;text-align:center;min-height:40px;font-weight:bold;padding:4px;color:var(--accent);background:var(--accent-soft);font-size:16px}
+#gig .gigGap:before,#gig .gigGap:after{content:"";height:1px;background:var(--line-strong);flex:1}
+#gig #runGig{margin-top:10px}
+#gig .two button{font-size:14px;padding:0 4px}
+#practice .trackCard{margin:16px 0;background:var(--bg);padding:14px;border:1px solid var(--line);border-radius:14px}
+#practice [hidden]{display:none!important}
+#practice .trackRow{display:flex;align-items:center;gap:12px;margin-bottom:9px}
+.trackMeta{min-width:0;flex:1}
+.trackMeta strong,.trackMeta span{display:block;overflow-wrap:anywhere}
+.trackMeta span{color:var(--muted);font-size:13px;margin-top:3px}
+#practice .trackMark{background:var(--accent-soft);border-radius:12px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:3px}
+.trackMark i{width:3px;height:12px;background:var(--accent);border-radius:4px}
+.trackMark i:nth-child(even){height:21px}.trackMark i:nth-child(3){height:30px}
+#practice label{color:var(--text);font-weight:600;margin:17px 0 7px}
+#practice label b,#practice label span{float:right;color:var(--accent);font-variant-numeric:tabular-nums}
+#practice label span{color:var(--muted);font-weight:400}
+#practice input[type=range]{display:block;width:100%;margin:6px 0 0}
+#practice .beatStep{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+#practice button,#sendFile,#transferInfo button{padding:0 9px;min-height:44px;font-size:14px}
+#practice .beatStep button,#practice #testTrack,#practice #chooseTrack{margin-top:0;color:var(--accent);background:var(--accent-soft)}
+#practice #clearTrack{margin:0}
+#practice #offset2{text-align:center;font-weight:700;font-size:19px;margin:0;padding:8px 0;font-variant-numeric:tabular-nums;appearance:textfield}
+#offset2::-webkit-inner-spin-button{appearance:none}
+#practice small{font-size:13px}
+#practice .wide,#sendFile{width:100%}
+#practice #shareTrack,#sendFile,#transferInfo button:first-of-type{background:var(--accent);color:var(--accent-ink);font-weight:700}
+#transferInfo{overflow-wrap:anywhere}
+#transferInfo:not(:empty){margin-top:12px;padding:14px;background:var(--bg);border-radius:12px}
+#transferInfo button{display:block;width:100%;margin-top:10px}
 .suite summary{cursor:pointer;font-weight:650}
 .suite :is(p,label,small){line-height:1.45;display:block;margin:9px 0;color:var(--muted)}
 .suite input:not([type=range]),.suite textarea{width:100%;min-width:0}
@@ -12018,7 +12056,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.parts2=song.sections||[];play.request2={song,o,startAt,shared}
     nextGig.hidden=role==='member'||!queue2.length||!!song.plain
     $('stageMemo').textContent=''
-    updateAudioClock(play);attachTrack(play,o)
+    updateAudioClock(play);attachTrack(play,o);refreshTrack()
     nativeControl(o.preview?'stopped':'playing')
     timer = setInterval(schedule, 25);
     schedule();
@@ -12031,7 +12069,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function schedule() {
     const p = play;
-    if(p?.endAt && ctx.currentTime>p.endAt){stopPlayback();return}
+    if(p?.endAt && ctx.currentTime>p.endAt){finishSong(p);return}
     if (!p || ctx.state !== 'running' || p.endAt != null) return;
     updateAudioClock(p);
     const start = p.startCtx - settings.latency / 1000;
@@ -12059,7 +12097,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       p.committed = true;
       p.lastT = when + p.output;
     }
-    if (!p.next && !p.pending.length) p.endAt = (p.lastT ?? now) + 0.6;
+    if (!p.next && !p.pending.length) p.endAt = p.request2.o.setlist ? start+p.it.t+p.output : (p.lastT ?? now)+0.6;
   }
 
   function stopPlayback(silent) {
@@ -12074,6 +12112,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('voiceTest').disabled = false;
     try { if (wakeLock) wakeLock.release(); } catch (e) {}
     wakeLock = null;
+    if($('trackName'))refreshTrack()
     if (!silent) { setPlayingUI(false); showReady(); showStage(false); }
   }
 
@@ -12153,7 +12192,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (ctx && play) {
       const t = ctx.currentTime;
       while (uiQueue.length && uiQueue[0].at <= t) applyEvent(uiQueue.shift().ev);
-      if (play && play.endAt && t > play.endAt) stopPlayback();
+      if(play?.request2.o.gap && t<play.startCtx){
+        $('stLabel').textContent='Next song in'
+        $('stCount').textContent=Math.ceil(play.startCtx-t)+'s'
+      }
+      if (play && play.endAt && t > play.endAt) finishSong(play);
     }
     requestAnimationFrame(frame);
   }
@@ -12339,6 +12382,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     sel.disabled = role === 'member';
   }
   function renderSections() {
+    if($('trackName'))refreshTrack()
     const box = $('sectionList'); box.innerHTML = '';
     const song = T.normalize(currentSong());
     const g0 = song.sections[0];
@@ -12372,15 +12416,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   /* ---------------- start / stop (solo + host) ---------------- */
   function lead() { return role === 'solo' ? 250 : 1200; }
-  function startFrom(bar, countOverride) {
+  function startFrom(bar, countOverride, setlist=!!play?.request2.o.setlist, gap=0) {
+    if(!isMetro() && preparingTrack)return toast2('Preparing audio. Start when the track is ready.')
     if (!play && role !== "member" && !isMetro()) recordUse(currentSong());
     if (role === 'member') return;
     ensureAudio();
     let song = currentSong();
     const countIn = countOverride !== undefined ? countOverride : play ? 0 : +$('countIn').value;
     const o = isMetro() ? { fromBar: 1, loop: true, countIn: countOverride !== undefined ? countOverride : play ? 0 : settings.metro.countIn } : { fromBar: bar, loop: $('loopChk').checked, countIn };
+    if(setlist&&!isMetro()){o.setlist=true;o.gap=gap;o.loop=false}
     song=playOptions(song,o);
-    let l = play ? 350 : lead();
+    let l = gap ? gap*1000 : play ? 350 : lead();
     if (!play && (settings.voice || role === 'host') && !song.plain && o.countIn > 0) {
       const ns = T.normalize(song);
       const sc = ns.sections[T.sectionIndexForBar(ns, o.fromBar || 1)];
@@ -12453,6 +12499,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('songOpts').classList.toggle('hide', metro || member);
     $('loopButton').classList.toggle('hide', member);
     $('songSections').classList.toggle('hide', metro || waiting || (member && remoteSong.plain));
+    if($('practice'))$('practice').hidden=metro
     if (metro) { metroShow(); dotsFor = ''; idleDots(); }
     else renderSections();
   }
@@ -12527,7 +12574,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function saveDraft() {
     if (!dirty) return;
     const fixed = sanitizeSong(draft);
+    const previous = songs[editIdx];
     songs[editIdx] = {...clone(draft), editedAt:Date.now()};
+    if (backing?.song === previous) backing.song = songs[editIdx];
     const ok = saveSongs(); afterEdit(); draft = clone(songs[editIdx]); dirty = !ok;
     renderEditor();
     const st = $('saveStatus');
@@ -12609,7 +12658,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         if(!item.isConnected || !item.getClientRects().length)return finish(false)
         const bounds=scroller?.getBoundingClientRect()
         const top=bounds?.top??document.querySelector('.apphead').getBoundingClientRect().bottom
-        const bottom=bounds?.bottom??document.querySelector('#editor .savebar').getBoundingClientRect().top
+        const bottom=bounds?.bottom??document.querySelector(list.id==='lineup'?'#tabs':'#editor .savebar').getBoundingClientRect().top
         const edge=Math.min(60,(bottom-top)/4)
         const speed=Math.max(-1,Math.min(1,(y<top+edge?y-top-edge:Math.max(0,y-bottom+edge))/edge))
         if(speed){
@@ -12805,7 +12854,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
   $('dupSong').addEventListener('click', () => {
     if (!confirmLeave()) return;
-    const c = clone(songs[editIdx]); c.name += ' copy'; songs.push(c);
+    const c = clone(songs[editIdx]); delete c.gigId; c.name += ' copy'; songs.push(c);
     editIdx = songs.length - 1; songs[editIdx].editedAt=Date.now(); saveSongs(); afterEdit(); loadDraft(); renderEditor();
   });
   $('delSong').addEventListener('click', () => {
@@ -14481,6 +14530,7 @@ const recordUse = (() => {
     if(replacement)next[index]=replacement
     else next.splice(index,1)
     if(!store.set('bc.songs',next))throw Error('Could not save. Check browser storage.')
+    if(replacement && backing && backing.song===songs[index])backing.song=replacement
     songs=next
     if(!replacement){
       if(settings.selected>index)settings.selected--
@@ -15351,13 +15401,31 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     box.append(node2('small','Notes and cues are shared with the band during playback. Community copies omit them.'))
     return box
   }
-  put($('tab-play'),`<details class="suite" id="gig"><summary>Live setlist</summary><p>Queue saved songs in performance order. Tap a title to select it.</p><div id="lineup"></div><div class="two"><button id="enqueue">+ Current song</button><button id="nextSong">Next song →</button></div></details>
-  <details class="suite" id="practice"><summary>Practice & backing track</summary><label>Practice speed <b id="speedLabel"></b><input type="range" id="speed2" min="50" max="100" step="1"></label>
-  <p>Apply on the next start. Slowing the backing recording also lowers its pitch.</p>
-  <input type="file" id="backFile" accept="audio/*"><p id="audioInfo">Choose your own audio file, up to 32 MB.</p>
-  <label>First downbeat in seconds<input type="number" step=".01" min="0" id="offset2" value="0"></label>
-  <div class="two"><button id="testTrack">Check start</button><button id="clearTrack">Remove track</button></div>
-  <small>Audio stays on this device unless shared explicitly in Local. Match the same file for online playback.</small></details>`,$('songSections'))
+  put($('tab-play'),`<details class="suite" id="gig"><summary>Live setlist</summary><p id="gigHint">Add songs in performance order.</p>
+  <div id="lineup"></div>
+  <div class="two"><button id="enqueue">+ Current song</button><button id="nextSong">Next song →</button></div>
+  <button id="runGig" class="wide go">▷ Play setlist</button>
+  <small>Play setlist starts from the top. Each gap runs before the next count-in. Stop cancels automatic playback.</small></details>
+  <details class="suite" id="practice"><summary>Practice & backing track</summary>
+  <div class="trackCard">
+    <div class="trackRow"><span class="trackMark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <div class="trackMeta"><strong id="trackName">No backing track</strong><span role="status" id="audioInfo">Audio files up to 32 MB</span></div></div>
+    <input type="file" id="backFile" accept="audio/*" hidden>
+    <div class="two"><button id="chooseTrack">Choose audio</button><button id="clearTrack" disabled>Remove</button></div>
+  </div>
+  <div id="trackTools" hidden>
+    <label for="offset2">First downbeat <span>seconds</span></label>
+    <div class="beatStep"><button id="beatEarlier" aria-label="Subtract 0.1 seconds">− 0.1</button>
+    <input type="number" step=".01" inputmode="decimal" min="0" id="offset2" value="0.00">
+    <button id="beatLater" aria-label="Add 0.1 seconds">+ 0.1</button></div>
+    <small>Set the time of beat one in the recording. A higher value skips more of the intro.</small>
+    <button class="wide" id="testTrack">▷ Preview start · 4s</button>
+    <label>Track volume <b id="trackLevel"></b><input type="range" min="0" max="100" id="trackVol"></label>
+  </div>
+  <label>Practice speed <b id="speedLabel"></b><input type="range" id="speed2" min="50" max="100" step="1"></label>
+  <small>Timing changes apply on the next start. Slower playback also lowers pitch.</small>
+  <button class="wide" id="shareTrack" hidden>Share with band</button>
+  <small id="shareHint">Audio stays on this device until you share it.</small></details>`,$('songSections'))
   put($('tab-band'),`<details id="mix" class="suite"><summary>My audio mix</summary></details>
   <details id="pedals" class="suite"><summary>Foot pedal & keyboard</summary><p>Space starts or stops. Left and right change parts. Page Up and Page Down change songs. MIDI notes 60–64 use the same order.</p><button id="midiBtn">Enable MIDI</button><p id="midiState"></p></details>`,$('tourAgain'))
   for(const name of ['click','voice','backing']){
@@ -15365,43 +15433,87 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     l.append(v,i);i.type='range';i.min=0;i.max=100;i.value=mix2[name]
     const refresh=()=>v.textContent=name[0].toUpperCase()+name.slice(1)+'  ·  '+i.value+'%'
     i.oninput=()=>{refresh();mix2[name]=+i.value;saveMix();if(buses[name])buses[name].gain.value=i.value/100}
+    if(name==='backing'){i.id='mixBacking';i.addEventListener('input',()=>refreshTrack())}
     refresh();$('mix').append(l)
   }
   $('speed2').value=mix2.speed
   $('speed2').oninput=()=>{mix2.speed=+$('speed2').value;$('speedLabel').textContent=mix2.speed+'%';saveMix()}
   $('speed2').oninput()
   const queue2=store.get('bc.gig',[])
+  const gapSeconds=v=>Math.min(300,Math.max(2,Math.round(Number(v)||5)))
+  const savedGaps=store.get('bc.gaps',[])
+  const gaps=queue2.map((_,i)=>gapSeconds(savedGaps?.[i]))
   let queuePos=-1
-  function selectGig(i,run=false){
-    if(role==='member'||!queue2.length||dirty)return toast2('Check your setlist, host controls and unsaved edits.')
-    const slot=queue2[(queue2.length+i)%queue2.length]
-    const index=songs.findIndex(s=>s.gigId===slot)
+  function finishSong(p){
+    if(p!==play)return
+    const advance=p.request2.o.setlist && role!=='member' && queuePos>=0 &&
+      queue2[queuePos]===currentSong().gigId && queuePos+1<queue2.length
+    stopPlayback()
+    if(advance)selectGig(queuePos+1,true,true,gaps[queuePos])
+  }
+  function selectGig(i,run=false,auto=false,gap=0){
+    if(role==='member'||!queue2.length||dirty||preparingTrack)return toast2('Check the setlist, track readiness and unsaved edits.')
+    const pos=(queue2.length+i)%queue2.length
+    const index=songs.findIndex(s=>s.gigId===queue2[pos])
     if(index<0)return toast2('That song was removed.')
     if(play){stopPlayback();sendStop()}
-    queuePos=(queue2.length+i)%queue2.length
+    queuePos=pos
     setMode('songs');$('songSelect').value=index;$('songSelect').dispatchEvent(new Event('change',{bubbles:true}))
-    drawGig();if(run)startFrom(1)
+    drawGig();if(run)startFrom(1,undefined,auto,gap)
+  }
+  function moveGig(from,to){
+    if(to<0||to>=queue2.length)return
+    const order=queue2.map((_,i)=>i)
+    for(const list of [order,queue2,gaps])list.splice(to,0,...list.splice(from,1))
+    queuePos=order.indexOf(queuePos)
+    drawGig()
   }
   function drawGig(){
     const list=$('lineup');list.replaceChildren()
+    $('gigHint').textContent=queue2.length?queue2.length+' song'+(queue2.length===1?'':'s')+' · Drag to reorder. Tap a title to select.':'Add a song from the Play tab to get started.'
+    $('runGig').disabled=$('nextSong').disabled=!queue2.length||role==='member'
     queue2.forEach((id,i)=>{
-      const row=node2('div','','chips')
-      act(row,(i+1)+' · '+(songs.find(s=>s.gigId===id)?.name||'Removed'),()=>selectGig(i)).setAttribute('aria-pressed',i===queuePos)
-      if(i)act(row,'↑',()=>{queue2.splice(i-1,0,...queue2.splice(i,1));queuePos=-1;drawGig()})
-      act(row,'×',()=>{queue2.splice(i,1);queuePos=-1;drawGig()}).setAttribute('aria-label','Remove from setlist')
-      list.append(row)
+      const song=songs.find(s=>s.gigId===id)
+      const [name,artist]=(song?.name||'Removed').split(' — ')
+      const item=node2('div','','gigRow'),row=node2('div','','gigSong')
+      list.append(item);item.append(row)
+      const grip=act(row,'⠿',()=>toast2('Drag to reorder or use the up and down arrow keys.'),'grip5')
+      grip.setAttribute('aria-label','Move '+name)
+      grip.onkeydown=e=>{
+        if(!['ArrowUp','ArrowDown'].includes(e.key))return
+        e.preventDefault();e.stopPropagation()
+        const to=i+(e.key==='ArrowUp'?-1:1)
+        moveGig(i,to);list.children[to]?.querySelector('.grip5').focus()
+      }
+      enableSectionDrag(grip,item,moveGig)
+      const title=act(row,(i+1)+' · '+name,()=>selectGig(i),'gigTitle')
+      title.setAttribute('aria-pressed',i===queuePos)
+      if(song)title.append(node2('small',[artist,song.bpm+' BPM'].filter(Boolean).join(' · ')))
+      act(row,'×',()=>{
+        queue2.splice(i,1);gaps.splice(i,1)
+        if(i===queuePos)queuePos=-1;else if(i<queuePos)queuePos--
+        drawGig()
+      }).setAttribute('aria-label','Remove '+name+' from setlist')
+      if(i<queue2.length-1){
+        const label=node2('label','Gap','gigGap'),field=node2('input')
+        field.type='number';field.inputMode='numeric';field.min=2;field.max=300;field.value=gaps[i]
+        field.setAttribute('aria-label','Seconds after '+name)
+        field.onchange=()=>{field.value=gaps[i]=gapSeconds(field.value);store.set('bc.gaps',gaps)}
+        label.append(field,'sec');item.append(label)
+      }
     })
-    store.set('bc.gig',queue2)
+    store.set('bc.gig',queue2);store.set('bc.gaps',gaps)
   }
+  $('runGig').onclick=()=>selectGig(0,true,true)
   $('enqueue').onclick=()=>{
     if(role==='member')return
     const s=currentSong()
     if(s.plain||!songs.includes(s))return toast2('Select a saved song first.')
     if(!s.gigId){s.gigId=crypto.randomUUID();if(!saveSongs())return toast2('Unable to store this song.')}
-    queue2.push(s.gigId);drawGig()
+    queue2.push(s.gigId);gaps.push(5);drawGig()
   }
   $('gig').ontoggle=drawGig;$('nextSong').onclick=()=>selectGig(queuePos+1)
-  const nextGig=act(q('.stage-head'),'Next song',()=>selectGig(queuePos+1,true))
+  const nextGig=act(q('.stage-head'),'Next song',()=>selectGig(queuePos+1,true,!!play?.request2.o.setlist))
   nextGig.id='gigNext';nextGig.hidden=true
   const lock2=act(q('.stage-head'),'Lock',()=>{
     const on=$('stage').classList.toggle('locked')
@@ -15415,7 +15527,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     if($('stage').classList.contains('locked')||role==='member'||q('dialog[open]'))return
     if(n===0)$('playBtn').click()
     if((n===1||n===2)&&play&&!play.plain)stepPart(n===1?-1:1)
-    if(n===3||n===4)selectGig(queuePos+(n===3?-1:1),!!play)
+    if(n===3||n===4)selectGig(queuePos+(n===3?-1:1),!!play,!!play?.request2.o.setlist)
   }
   document.addEventListener('keydown',e=>{
     const n=['Space','ArrowLeft','ArrowRight','PageUp','PageDown'].indexOf(e.code)
@@ -15433,40 +15545,96 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       midi.onstatechange=listen;listen()
     }catch{$('midiState').textContent='MIDI unavailable. Use a keyboard pedal.'}
   }
-  let backing=null,checkSource,backNode
-  function clearCheck(){if(checkSource){checkSource.stop();checkSource=null}}
-  function resetTrack(){
-    offer2=null;clearCheck();backing=null;$('audioInfo').textContent='Select a track for this song.';$('offset2').value=0
-    if(backNode){backNode.stop();backNode=null}
+  let backing=null,checkSource,backNode,preparingTrack=false,loadVersion=0
+  function readOffset(delta=0){
+    const input=$('offset2')
+    const max=backing?Math.max(0,Math.floor(backing.audio.duration*100-1)/100):0
+    const value=Math.min(max,Math.max(0,Math.round(((Number(input.value)||0)+delta)*100)/100))
+    input.value=value.toFixed(2)
+    return value
   }
-  $('clearTrack').onclick=resetTrack
+  function refreshTrack(){
+    const b=backing,host=role==='host',member=role==='member'
+    if(b&&!b.received&&!songs.includes(b.song)&&!member){resetTrack();return}
+    const matches=b&&(member||b.song===currentSong())
+    $('trackName').textContent=b?b.name:'No backing track'
+    $('audioInfo').textContent=preparingTrack?'Preparing audio…':!b?'Audio files up to 32 MB':
+      (!matches?'For '+b.song.name:!mix2.backing?'Muted':backNode?'Playing':checkSource?'Previewing':'Ready')+' · '+durationText(b.audio.duration)
+    $('audioInfo').style.color=b?(matches&&mix2.backing?'var(--accent)':'var(--warn)'):''
+    $('chooseTrack').textContent=b?'Replace':'Choose audio'
+    $('chooseTrack').disabled=!!play||preparingTrack
+    $('clearTrack').disabled=!b&&!preparingTrack
+    $('trackTools').hidden=!b
+    $('trackVol').value=mix2.backing
+    $('trackLevel').textContent=mix2.backing+'%'
+    $('testTrack').disabled=!b||!!play||preparingTrack
+    $('testTrack').textContent=checkSource?'■ Stop preview':'▷ Preview start · 4s'
+    $('shareTrack').hidden=!host||!matches
+    $('shareTrack').disabled=!!play||preparingTrack
+    $('shareHint').textContent=host?'Share before starting. Check audio readiness in Band.':member?'The host controls the downbeat during playback.':'Audio stays on this device until you share it.'
+  }
+  $('trackVol').oninput=e=>{
+    $('mixBacking').value=e.target.value
+    $('mixBacking').dispatchEvent(new Event('input'))
+  }
+  function clearCheck(){if(checkSource){checkSource.stop();checkSource=null;refreshTrack()}}
+  function resetTrack(){
+    loadVersion++;preparingTrack=false;offer2=null;clearCheck();backing=null
+    if(backNode){backNode.stop();backNode=null}
+    readOffset();refreshTrack();announce2()
+  }
+  $('clearTrack').onclick=()=>{cancelTransfer();resetTrack()}
+  $('chooseTrack').onclick=()=>$('backFile').click()
+  $('shareTrack').onclick=()=>$('sendFile').click()
+  $('beatEarlier').onclick=()=>{clearCheck();readOffset(-.1)}
+  $('beatLater').onclick=()=>{clearCheck();readOffset(.1)}
+  $('offset2').onchange=()=>{clearCheck();readOffset()}
   const fileDigest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('')
   async function loadTrack(blob,name,expected,offset=0,transfer=null){
-    if(!blob.size||blob.size>32*1024*1024)throw Error('Use an audio file under 32 MB.')
-    const selected=currentSong()
-    ensureAudio();$('audioInfo').textContent='Preparing audio…'
-    const data=await blob.arrayBuffer(),id=await fileDigest(data)
-    if(expected&&id!==expected)throw Error('Transfer incomplete. Please retry.')
-    const audio=await ctx.decodeAudioData(data)
-    if(!expected&&selected!==currentSong())throw Error('Song changed. Choose the file again.')
-    if(transfer&&transfer!==incoming)return
-    resetTrack();backing={id,name,audio,blob,song:selected,received:!!expected}
-    $('offset2').value=offset;$('audioInfo').textContent=name+' · '+durationText(audio.duration)+' · Ready'
-    toast2('Backing track ready');announce2()
+    if(!blob.size||blob.size>32*1024*1024)throw Error('Use an audio file up to 32 MB.')
+    const selected=currentSong(),version=++loadVersion
+    clearCheck();preparingTrack=true;refreshTrack()
+    try{
+      ensureAudio()
+      const data=await blob.arrayBuffer(),id=await fileDigest(data)
+      if(expected&&id!==expected)throw Error('Transfer incomplete. Please retry.')
+      const audio=await ctx.decodeAudioData(data)
+      if(version!==loadVersion||(transfer&&transfer!==incoming))return
+      if(!expected&&selected!==currentSong())throw Error('Song changed. Choose the file again.')
+      if(backNode){backNode.stop();backNode=null}
+      offer2=null
+      backing={id,name,audio,blob,song:selected,received:!!expected}
+      $('offset2').value=offset;readOffset()
+      if(play?.request2.o.audioId===id)attachTrack(play,play.request2.o)
+      toast2('Backing track ready');announce2()
+    }finally{if(version===loadVersion){preparingTrack=false;refreshTrack()}}
   }
   $('backFile').onchange=async e=>{
     const file=e.target.files[0];e.target.value=''
-    if(file)try{await loadTrack(file,file.name)}catch{$('audioInfo').textContent='Cannot load file. Use supported audio under 32 MB.'}
+    if(file)try{await loadTrack(file,file.name)}catch(err){
+      const message=err.name==='Error'?err.message:'Cannot decode this file. Try MP3 or WAV up to 32 MB.'
+      toast2(message);if(!backing)$('audioInfo').textContent=message
+    }
   }
   $('testTrack').onclick=()=>{
-    if(!backing||play)return toast2('Select a track and stop playback first.')
-    clearCheck();checkSource=ctx.createBufferSource();checkSource.buffer=backing.audio;checkSource.connect(bus('backing'));checkSource.start(0,Math.max(0,+$('offset2').value),4)
+    if(checkSource)return clearCheck()
+    if(!backing||play)return
+    if(!mix2.backing)return toast2('Raise track volume to preview.')
+    ensureAudio()
+    const src=ctx.createBufferSource()
+    src.buffer=backing.audio;src.connect(bus('backing'))
+    src.onended=()=>{if(checkSource===src){checkSource=null;refreshTrack()}}
+    src.start(0,readOffset(),4);checkSource=src;refreshTrack()
   }
-  $('songSelect').addEventListener('change',()=>{if(backing&&backing.song!==currentSong())resetTrack()})
   function attachTrack(p,opts){
     clearCheck()
     const b=backing
-    if(!b||p.plain||opts.preview||!opts.audioId||opts.audioId!==b.id)return
+    if(p.plain||opts.preview)return
+    if(!b||!opts.audioId||opts.audioId!==b.id){
+      if(opts.audioId&&role==='member')toast2('Clicks only. Accept the host’s track in Band.')
+      return
+    }
+    if(!mix2.backing)toast2('Backing track muted. Raise track volume in Practice.')
     const rate=opts.rate||1
     const seconds=s=>s.beats*240/(s.den*s.bpm),idx=T.sectionIndexForBar(p.song,p.fromBar),part=p.song.sections[idx]
     const before=p.song.sections.slice(0,idx).reduce((sum,s)=>sum+seconds(s)*s.bars,0)
@@ -15481,13 +15649,18 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       if(src.loopEnd>b.audio.duration)return toast2('Audio ends before the loop. Clicks only.')
       src.loop=true;seek=src.loopStart+(seek-src.loopStart)%(src.loopEnd-src.loopStart)
     }
-    if(seek>=b.audio.duration)return
+    if(seek>=b.audio.duration)return toast2('This part starts past the end of the track. Clicks only.')
     src.connect(bus('backing'));src.start(when,seek);backNode=src
+    src.onended=()=>{if(backNode===src){backNode=null;refreshTrack()}}
+    refreshTrack()
   }
   function playOptions(song,o){
     const rate=song.plain?1:Math.max(mix2.speed/100,20/Math.min(song.bpm,...song.sections.map(s=>s.bpm||song.bpm)))
     if(!song.plain&&rate>mix2.speed/100)toast2('Speed limited to keep each part at 20 BPM or more.')
-    if(backing&&backing.song===song&&!song.plain){o.audioId=backing.id;o.firstBeat=Math.min(backing.audio.duration,Math.max(0,+$('offset2').value||0))}
+    if(backing&&!song.plain){
+      if(backing.song===song){o.audioId=backing.id;o.firstBeat=readOffset()}
+      else if(!o.setlist)toast2('Clicks only. The track belongs to another song.')
+    }
     o.rate=rate
     if(rate===1)return song
     const slow=clone(song)
@@ -15543,18 +15716,18 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     if(!d||typeof d!=='object')return
     if(d.kind==='hello'&&role==='member'){net.ws.v2=true;announce2();return}
     if(d.kind==='status'&&role==='host'){
-      roster2.set(id,{name:String(d.name||'Player').slice(0,30),part:roles2.includes(d.part)?d.part:'Everyone',ready:d.ready===true,file:d.file===backing?.id&&!!backing,at:Date.now()})
+      roster2.set(id,{name:String(d.name||'Player').slice(0,30),part:roles2.includes(d.part)?d.part:'Everyone',ready:d.ready===true,file:d.file,at:Date.now()})
       drawRoster()
     }
     if(d.kind==='resync'&&role==='host'&&play?.cmd)send({t:'cmd',payload:play.cmd})
-    if(localMode&&sessionServer.secret)fileMessage(d,id).catch(()=>transferText('Transfer failed. Try sending again.'))
+    if(!localMode||sessionServer.secret)fileMessage(d,id).catch(()=>transferText('Transfer failed. Try sending again.'))
   }
   function drawRoster(){
     const list=$('roster');list.replaceChildren()
     if(role==='host'){
       for(const [id,v] of roster2){
         if(Date.now()-v.at>11000){roster2.delete(id);continue}
-        list.append(node2('p',(v.ready?'✓ ':'○ ')+v.name+' · '+v.part+(backing?(v.file?' · Audio ready':' · Click only') :'')))
+        list.append(node2('p',(v.ready?'✓ ':'○ ')+v.name+' · '+v.part+(backing?(v.file===backing.id?' · Audio ready':' · Click only') :'')))
       }
       const unknown=Math.max(0,net.n-1-roster2.size)
       if(unknown)list.append(node2('small',unknown+' waiting for status or using an earlier version'))
@@ -15571,7 +15744,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     if(role==='host')side({kind:'hello'})
     if(localMode&&role==='member'&&!sessionServer.secret)transferText('Scan the host QR to receive shared audio.')
     if(role!=='solo')$('playerPanel').open=true
-    if($('sendFile'))$('sendFile').hidden=role!=='host'||!localMode
+    if($('sendFile'))$('sendFile').hidden=role!=='host'
     announce2()
   }
   function resetBand(){
@@ -15621,21 +15794,22 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   const fileKey=secret=>crypto.subtle.importKey('raw',decode2(secret),'AES-GCM',false,['encrypt','decrypt'])
   const chunkSize=32768
   let offer2=null,incoming=null,timeout2
-  put($('playerPanel'),'<button id="sendFile" hidden>Share my audio</button><div id="transferInfo" aria-live="polite"></div>')
+  put($('playerPanel'),'<button id="sendFile" hidden>Share with band</button><div id="transferInfo" aria-live="polite"></div>')
   function transferText(s){$('transferInfo').textContent=s}
   function cancelTransfer(){offer2=incoming=null;clearTimeout(timeout2);transferText('')}
   $('sendFile').onclick=async()=>{
-    if(role!=='host'||!localMode||!backing||play)return transferText('Stop playback and load your audio under Play → Practice first.')
-    if(!confirm('Share this audio with local QR participants? Only share files you have permission to distribute.'))return
+    if(role!=='host'||!backing||backing.song!==currentSong()||play||preparingTrack)return transferText('Stop playback and load your audio under Play → Practice first.')
+    if(net.n<2)return toast2('Wait for a band member to join first.')
+    if(!confirm('Offer “'+backing.name+'” to all connected '+(localMode?'local QR players':'band members via the online relay')+'? Only share files you have permission to distribute.'))return
     cancelTransfer()
-    const track=backing,secret=sessionServer.secret
+    const track=backing,secret=sessionServer.secret,socket=net.ws
     try{
       const iv=crypto.getRandomValues(new Uint8Array(12))
-      const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await fileKey(secret),await track.blob.arrayBuffer()))
-      if(backing!==track||sessionServer.secret!==secret||role!=='host')return
+      const bytes=new Uint8Array(!localMode?await track.blob.arrayBuffer():await crypto.subtle.encrypt({name:'AES-GCM',iv},await fileKey(secret),await track.blob.arrayBuffer()))
+      if(socket!==net.ws||backing!==track||sessionServer.secret!==secret||role!=='host')return
       const info={kind:'offer',id:track.id,iv:encode2(iv),size:bytes.length,name:track.name.slice(0,100),offset:+$('offset2').value}
       offer2={bytes,info}
-      side(info);transferText('Offered to connected QR players. Share again for late arrivals.')
+      side(info);transferText('Offered to connected players. Share again for late arrivals.');toast2('Track offered. Check readiness in Band.')
     }catch{transferText('Could not prepare this track.')}
   }
   function pull2(t){
@@ -15653,8 +15827,10 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       return
     }
     if(role!=='member'||sender!=='host')return
-    if(d.kind==='offer'&&!play&&!incoming&&Number.isInteger(d.size)&&d.size>16&&d.size<=33554448&&/^[a-f0-9]{64}$/.test(d.id)&&decode2(d.iv).length===12){
+    if(d.kind==='offer'&&!play&&!incoming&&Number.isInteger(d.size)&&d.size>(localMode?16:0)&&d.size<=(localMode?33554448:33554432)&&/^[a-f0-9]{64}$/.test(d.id)&&decode2(d.iv).length===12){
       if(d.id===backing?.id)return announce2()
+      $('playerPanel').open=true
+      toast2('Host offered audio. Open Band to accept.')
       transferText(String(d.name).slice(0,100)+' · '+(d.size/1048576).toFixed(1)+' MB · For this session only')
       act($('transferInfo'),'Accept audio',()=>{ensureAudio();incoming={...d,seq:0,pos:0,bytes:new Uint8Array(d.size)};pull2(incoming)})
       act($('transferInfo'),'Clicks only',cancelTransfer)
@@ -15667,10 +15843,10 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     if(t.pos<t.size)return pull2(t)
     clearTimeout(timeout2);transferText('Checking audio…')
     try{
-      const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode2(t.iv)},await fileKey(sessionServer.secret),t.bytes)
+      const raw=!localMode?t.bytes.buffer:await crypto.subtle.decrypt({name:'AES-GCM',iv:decode2(t.iv)},await fileKey(sessionServer.secret),t.bytes)
       if(incoming!==t)return
       await loadTrack(new Blob([raw]),String(t.name),t.id,Number(t.offset)||0,t)
-      if(incoming===t)transferText('Audio ready for next start.')
+      if(incoming===t)transferText(backNode?'Playing with host.':'Audio ready for next start.')
     }finally{if(incoming===t)incoming=null}
   }
 
@@ -16373,7 +16549,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     const d=sheet5('Backup & restore','Save your songs and saved progressions as JSON. Audio files and device settings stay on this device.')
     const file=node2('input');file.type='file';file.accept='.json,application/json';file.hidden=true;d.append(file)
     act(d,'Export backup',()=>{
-      const payload=JSON.stringify({format:'BC5',songs,gig:queue2,progressions:store.get('bc.progressions',[])})
+      const payload=JSON.stringify({format:'BC5',songs,gig:queue2,gaps,progressions:store.get('bc.progressions',[])})
       if(androidBuild&&localPort){localPort.postMessage('0|backup|'+payload);return}
       const link=node2('a','Download backup')
       link.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}))
@@ -16402,6 +16578,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
           if(prev===null)localStorage.removeItem('bc.songs');else localStorage.setItem('bc.songs',prev)
           throw Error()
         }
+        store.set('bc.gaps',Array.isArray(data.gaps)?data.gaps.map(gapSeconds):[])
         store.set('bc.gig',Array.isArray(data.gig)?data.gig.filter(id=>typeof id==='string'):[]);location.reload()
       }catch{msg.textContent='Restore failed. Check the backup format and available storage.'}
       finally{file.value=''}
