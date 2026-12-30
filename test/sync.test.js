@@ -270,7 +270,8 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
       }
       env.schedule();
     }
-    const voices = events.filter(e => e.kind === 'voice');
+    // Names are queued ahead of clicks. Compare actual playback times.
+    const voices = events.filter(e => e.kind === 'voice').sort((a,b)=>a.at-b.at);
     for (const v of voices) {
       if (/^(?:fast)?[123]$|^go$/.test(clips[v.buffer.length])) {
         assert.ok(events.some(e => e.kind === 'click' && e.at === v.at), 'same start time');
@@ -279,11 +280,11 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
     for (let i=1; i<voices.length; i++) assert.ok(voices[i].at >= voices[i-1].end, 'voices never overlap');
     env.stopPlayback(true);
     assert.ok(events.every(e => e.disconnected));
-    return voices.map(v => clips[v.buffer.length]);
+    return voices.filter(v => v.at <= finish + 0.001).map(v => clips[v.buffer.length]);
   }
-  assert.deepEqual(exercise(60,'Verse 1',false,false), ['verse','3','2','1']);
-  assert.deepEqual(exercise(60,'Verse 1',false,false), ['verse','3','2','1']);
-  assert.deepEqual(exercise(180,'Ad lib',true,false), ['next','fast3','fast2','fast1','next','fast3','fast2','fast1']);
+  assert.deepEqual(exercise(60,'Verse 1',false,false), ['ord1','verse','in','3','2','1']);
+  assert.deepEqual(exercise(60,'Chorus 2',false,false), ['ord2','chorus','in','3','2','1']);
+  assert.deepEqual(exercise(180,'Ad lib',true,false), ['next','in','fast3','fast2','fast1','next','in','fast3','fast2','fast1']);
   assert.deepEqual(exercise(120,'Metronome',false,true), ['3','2','1','go']);
   exercise(120,'Chorus',true,false,true);
   settings.voice = false;
@@ -426,3 +427,11 @@ test('moving setlist entries carries gaps and preserves the selected occurrence'
   assert.deepEqual(env.gaps,[8,5,3]);
   assert.equal(env.queuePos,1);
 });
+
+test('preset numbers follow the highest suffix without changing existing parts',()=>{
+  assert.equal(T.nextPartName('Chorus',['Pre-chorus']),'Chorus')
+  assert.equal(T.nextPartName('Chorus',['chorus']),'Chorus 2')
+  assert.equal(T.nextPartName('Chorus',['Chorus 3','Chorus 1','Post-chorus 5']),'Chorus 4')
+  assert.equal(T.nextPartName('Pre-chorus',['Pre Chorus 2']),'Pre-chorus 3')
+  assert.equal(T.nextPartName('', ['Verse']),'')
+})
