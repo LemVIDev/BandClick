@@ -14783,14 +14783,14 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   const labState={key:0,minor:false,root:0,type:0,scale:0,scaleRoot:0,instrument:0}
   // Relative harmonic strengths, decay and pick noise for each instrument.
   const toneProfiles = {
-    Guitar: {partials:[1,.76,.51,.14,.35,.29,.09,.18,.15,.07,.09,.06], decay:1.05, pick:.17, strum:.027},
-    'Electric guitar': {partials:[1,.27,.5,.08,.17,.05,.09,.02,.06], decay:1.65, pick:.046, strum:.021},
-    Bass: {bass:true, partials:[1,.76,.52,.39,.28,.19,.14,.09,.06], decay:1.05, pick:.06, strum:.055},
-    '5-string bass': {bass:true, partials:[1,.95,.92,.64,.43,.38,.15,.23,.12,.14,.09], decay:1.34, pick:.22, strum:.045},
-    Ukulele: {partials:[1,.54,.26,.35,.09,.16,.10,.06], decay:.42, pick:.16, strum:.019},
-    'Low G ukulele': {partials:[1,.7,.38,.21,.07,.08,.05], decay:.61, pick:.11, strum:.022},
-    'Baritone ukulele': {partials:[1,.46,.22,.05,.13,.04,.03], decay:.82, pick:.085, strum:.025},
-    Piano: {partials:[1,.51,.32,.21,.1,.035,.07,.046,.02,.03], decay:1.48, pick:.04, strum:0}
+    Guitar: {partials:[1,.76,.51,.14,.35,.29,.09,.18,.15,.07,.09,.06], decay:1.05, strum:.027},
+    'Electric guitar': {partials:[1,.27,.5,.08,.17,.05,.09,.02,.06], decay:1.65, strum:.021},
+    Bass: {bass:true, partials:[1,.76,.52,.39,.28,.19,.14,.09,.06], decay:1.05, strum:.055},
+    '5-string bass': {bass:true, partials:[1,.95,.92,.64,.43,.38,.15,.23,.12,.14,.09], decay:1.34, strum:.045},
+    Ukulele: {partials:[1,.54,.26,.35,.09,.16,.10,.06], decay:.42, strum:.019},
+    'Low G ukulele': {partials:[1,.7,.38,.21,.07,.08,.05], decay:.61, strum:.022},
+    'Baritone ukulele': {partials:[1,.46,.22,.05,.13,.04,.03], decay:.82, strum:.025},
+    Piano: {partials:[1,.51,.32,.21,.1,.035,.07,.046,.02,.03], decay:1.48, strum:0}
   }
   const tunerTones = {electric:'Electric guitar',five:'5-string bass',bass:'Bass',ukulele:'Ukulele',lowg:'Low G ukulele',baritone:'Baritone ukulele',chromatic:'Piano'}
   const noteBuffers = new Map()
@@ -14827,12 +14827,8 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       if(instrument === 'Electric guitar' && index<3)partial(index+1,.34*level,.997)
       if(piano && index<4)partial(index+1,.48*level,stretch*1.0017)
     })
-    let peak=0,noise=profile.pick,seed=1937+midi
-    const fade=Math.exp(-1/(rate*.012))
+    let peak=0
     for(let i=0;i<samples.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0
-      samples[i]+=noise*(seed/2147483648-1)
-      noise*=fade
       peak=Math.max(peak,Math.abs(samples[i]))
     }
     for(let i=0;i<samples.length;i++)samples[i]/=peak
