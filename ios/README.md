@@ -1,38 +1,33 @@
 # BandClick for iPhone and iPad
 
-This SwiftUI app targets iOS and iPadOS 17 or later. Its bundle ID is `com.lemvi.bandclick.ios`. It stores its own songs on the device. Android builds, Android signing keys and the web deployment are separate.
+This is a separate iOS 17+ application with bundle ID `com.lemvi.bandclick.ios`. Android RC8 uses WebView and native Android services. This target uses the same packaged interface, audio and music logic in WKWebView with Swift services for iOS. It does not navigate to the production website to launch. It has its own app storage and releases.
 
 ## Run in Xcode
 
-Keep the sibling `tutorials` folder beside `ios`. The project bundles the three existing MP4s at build time. If using a source package with a generated project, open `ios/BandClick.xcodeproj`. From a Git checkout on a Mac with Xcode 16 or newer, generate the project first.
+For the complete Xcode source ZIP, unzip the whole package, keep the sibling tutorials folder in place and open `ios/BandClick.xcodeproj`. Select BandClick, choose a simulator and press Run. To build from a Git checkout on a Mac with Xcode 16 or newer, run these commands first.
 
 ```sh
 cd ios
 brew install xcodegen
+python3 prepare.py
 xcodegen generate
 open BandClick.xcodeproj
 ```
 
-Select BandClick, choose an iPhone or iPad simulator and press Run. A built simulator app can also be installed by dragging the unzipped BandClick.app onto a running compatible Simulator. Simulator builds cannot be installed on an iPhone.
+The preparation script uses the repository's Android asset preparation script for the pinned public RC6 scanner assets and public community configuration. For offline preparation pass the verified public RC6 APK path to prepare.py. Re-run preparation when index.html changes. No Android installation or signing key is needed.
 
-For a device, sign in to Xcode with an Apple ID, select the app target and choose your team in Signing & Capabilities. Use automatic signing and a unique bundle identifier registered to your team. Select your paired iPhone, enable Developer Mode if requested and press Run. For TestFlight, use an enrolled Apple Developer Program team with the matching App Store Connect app. Archive for iOS and distribute through Xcode Organizer. No signing credentials are included here.
+To use the prebuilt simulator app, unzip it and drag BandClick.app onto a compatible running iPhone or iPad simulator on a Mac. For an iPhone, sign in to Xcode with an Apple ID, select your team in Signing & Capabilities, select your paired device and Run. Use a unique bundle ID registered to your team. For TestFlight, use an enrolled Apple Developer Program team and an App Store Connect app. Archive with Xcode and distribute through Organizer. The unsigned device build is a development artifact, not an installable IPA.
 
-## Try it
+## How the app works
 
-- In Play, choose the sample song, set the count-in and tap Start. Switch to Metronome for tap tempo and subdivisions.
-- In Songs, make a song or choose a screenshot. Apple Vision reads the selected image locally. A crop with a BPM, meter and rows like “Verse 8 bars” works best. Verify the suggested tempo and meter, which default to 120 BPM and 4/4 if missing. Use Edit to reorder parts before saving.
-- To copy songs from Android or the web, use Settings → Backup & restore → Export backup there. Transfer the JSON to Files on the iPhone. Choose Songs → Import songs from backup. Import adds only supported song timing and parts, skips identical copies and leaves existing songs in place. Keep the original backup. Cues, backing audio, saved progressions, setlists and preferences are outside this import.
-- In Tools, try note or chord recognition and tap a guitar fret to hear a note.
-- In Band, choose Host online session, then join on another device with the four-letter code or online QR. Start playback from the host's Play tab. Online sessions use the existing BandClick server. A supported camera and permission are required for QR scanning. Use the code on other devices.
-- Replay the bundled tutorials from Settings. They demonstrate the Android layout, so the placement of some controls differs on iOS.
+- Play, Songs, Tools, Band, settings and tutorials use the same code, fonts, icons and styles as Android. The app bundles the three MP4 tutorials, voices, song parser and OCR worker for offline use.
+- ClientServer serves allowlisted packaged files only on 127.0.0.1, using a random path and a port retained on the device for WebKit storage. The only forwarded endpoint is the online song finder. Screenshot recognition runs locally. Community and online sessions use the existing production services.
+- LocalBand implements Android's BC2 session frames over TCP 42816. Connect to the same trusted Wi-Fi or hotspot, allow Local Network access and keep the app open. Online mode uses the production WebSocket server and four-letter codes. MIDI note-on events 60–64 use the shared pedal mappings.
+- First-run data from the earlier iOS prototype is imported if there is no existing library. Android and browser libraries do not automatically transfer. Export a JSON backup in Settings → Backup & restore. On iOS, save a backup of the current library before restoring another. Restore replaces local songs and progressions after confirmation. Audio files and device settings are separate.
+- iOS manages the permission prompts, media routing, file picker, confirmation dialogs, share sheet, haptic feedback and screen safe areas. In iOS Settings, allow camera access for QR and microphone access for the tuner and BPM and key tools.
 
-## Validation and scope
+## Validation
 
-The iOS workflow runs only on the development branch or by manual dispatch. It tests timing, import and session decoding, builds unsigned simulator and device apps, checks the tutorial resources and launches the app in Simulator. No workflow publishes an Apple release. Run the Swift checks on macOS with the following commands.
+GitHub Actions builds unsigned simulator and device apps on the feature branch. The workflow tests the Swift compatibility model, builds the shared offline resources, verifies the videos and scanner, and captures actual simulator screens. Each large app ZIP is split for artifact transfer. Concatenate the aa and ab files in order before unzipping. The packaged downloads in chat are already combined.
 
-```sh
-swiftc -enable-bare-slash-regex BandClick/Song.swift Tests/main.swift -o /tmp/bandclick-check
-/tmp/bandclick-check
-```
-
-Before distribution, check physical iPhone and iPad audio, silent switch, locked screen, route changes, interruption recovery, real screenshot recognition, camera permission and timing against two or more band devices. Shared sessions assume an online host and a stable clock. Bluetooth devices can add audible latency. This first version does not include Android hotspot hosting, MIDI, spoken section cues, the community library, backing tracks or the full Android tools collection.
+Test physical devices before shipping. Check lock screen and background audio, headphones, section and voice timing, microphone, camera, MIDI, local Wi-Fi sessions, backing audio transfer, community login and synchronized starts against Android. Bluetooth and WebKit background scheduling can change timing. The simulator does not verify these behaviors.
