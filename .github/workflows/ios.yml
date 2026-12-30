@@ -2,7 +2,7 @@ name: BandClick iOS
 on:
   push:
     branches: [feature/native-ios]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'index.html', 'android/prepare.py', 'tutorials/*.mp4', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,7 @@ jobs:
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1
           which xcodegen || brew install xcodegen
+          python3 prepare.py
           xcodegen generate
           xcodebuild -project BandClick.xcodeproj -scheme BandClick -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           ditto -ck --keepParent build/Build/Products/Release-iphonesimulator/BandClick.app Simulator.zip
@@ -44,21 +45,37 @@ jobs:
           for clip in Host Click-Track Import; do
             test -s "build/Build/Products/Release-iphoneos/BandClick.app/$clip.mp4"
           done
+          test -s build/Build/Products/Release-iphoneos/BandClick.app/Client/index.html
+          test -s build/Build/Products/Release-iphoneos/BandClick.app/Client/ocr/eng.traineddata
           zip -qr Project.zip BandClick.xcodeproj BandClick/Info.plist
+          split -b 22m Simulator.zip SimulatorPart
+          split -b 22m UnsignedDevice.zip DevicePart
       - uses: actions/upload-artifact@v4
         with:
           name: XcodeProject
           path: ios/Project.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Simulator
-          path: ios/Simulator.zip
+          name: SimulatorPartaa
+          path: ios/SimulatorPartaa
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: UnsignedDevice
-          path: ios/UnsignedDevice.zip
+          name: SimulatorPartab
+          path: ios/SimulatorPartab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevicePartaa
+          path: ios/DevicePartaa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevicePartab
+          path: ios/DevicePartab
+          if-no-files-found: error
       - name: Launch on iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: bash simulator-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
