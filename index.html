@@ -13498,7 +13498,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function playRef(midi) {
     ensureAudio();
     const instrument=tunerTones[settings.tuner.mode] || 'Guitar'
-    playInstrument(ctx,ctx.destination,instrument,midi,ctx.currentTime+.015,1.8,.52,settings.tuner.a4)
+    playInstrument(ctx,ctx.destination,instrument,midi,ctx.currentTime+.015,1.8,.78,settings.tuner.a4)
     tn.mutedUntil = performance.now() + 2100;    // do not listen to our own reference tone
   }
   $('tToggle').addEventListener('click', () => { if (tn.on) stopTuner(); else startTuner(); });
@@ -14785,8 +14785,8 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   const toneProfiles = {
     Guitar: {partials:[1,.76,.51,.14,.35,.29,.09,.18,.15,.07,.09,.06], decay:1.05, pick:.17, strum:.027},
     'Electric guitar': {partials:[1,.27,.5,.08,.17,.05,.09,.02,.06], decay:1.65, pick:.046, strum:.021},
-    Bass: {partials:[1,.66,.33,.15,.08,.04,.02], decay:1.05, pick:.06, strum:.055},
-    '5-string bass': {partials:[1,.95,.92,.64,.43,.38,.15,.23,.12,.14,.09], decay:1.34, pick:.22, strum:.045},
+    Bass: {bass:true, partials:[1,.76,.52,.39,.28,.19,.14,.09,.06], decay:1.05, pick:.06, strum:.055},
+    '5-string bass': {bass:true, partials:[1,.95,.92,.64,.43,.38,.15,.23,.12,.14,.09], decay:1.34, pick:.22, strum:.045},
     Ukulele: {partials:[1,.54,.26,.35,.09,.16,.10,.06], decay:.42, pick:.16, strum:.019},
     'Low G ukulele': {partials:[1,.7,.38,.21,.07,.08,.05], decay:.61, pick:.11, strum:.022},
     'Baritone ukulele': {partials:[1,.46,.22,.05,.13,.04,.03], decay:.82, pick:.085, strum:.025},
@@ -14809,7 +14809,9 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       const hz = frequency*harmonic*ratio
       if (hz>rate*.44) return
       const angle = 2*Math.PI*hz/rate
-      const damping = Math.exp(-(1+.43*(harmonic-1)+hz/4600)/(profile.decay*rate))
+      // Let bass overtones ring through on speakers with little low end.
+      const rolloff = profile.bass ? .21 : .43
+      const damping = Math.exp(-(1+rolloff*(harmonic-1)+hz/4600)/(profile.decay*rate))
       const cosine = Math.cos(angle)*damping, sine = Math.sin(angle)*damping
       let x=level,y=0
       for(let i=0;i<samples.length;i++){
@@ -14865,9 +14867,11 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     step ??= toneProfiles[instrument].strum
     hushLesson();ensureAudio()
     // Limit only the learning tools. Keep click, voice and backing buses independent.
-    const volume=notes.length===1 ? .32 : step>.1 ? .4 : .48/Math.sqrt(notes.length)
+    // Leave room for overlapping notes before applying soft limiting.
+    const volume = notes.length === 1 ? .32 : step > .1 ? .34 : .38/Math.sqrt(notes.length)
+    const drive = toneProfiles[instrument].bass ? 3.6 : 2.6
     const mix=ctx.createWaveShaper()
-    mix.curve=Float32Array.from({length:1025},(_,i)=>.95*Math.tanh((i-512)/512))
+    mix.curve=Float32Array.from({length:1025},(_,i)=>.93*Math.tanh(drive*(i-512)/512))
     mix.connect(ctx.destination)
     let pending=notes.length
     for(const midi of notes)instrumentBuffer(ctx,instrument,midi)
@@ -15144,7 +15148,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
           const pos=(beat-guideStart)%(2*notes.length)
           index=pos>notes.length?2*notes.length-pos:pos
           const midi=(index===notes.length?notes[0]+12:notes[index])
-          sources.add(playInstrument(ctx,ctx.destination,instrument,midi,next,Math.min(.95,step*.94),.43,settings.tuner.a4,source=>sources.delete(source)))
+          sources.add(playInstrument(ctx,ctx.destination,instrument,midi,next,Math.min(.95,step*.94),.73,settings.tuner.a4,source=>sources.delete(source)))
         }
         pending.push({at:next,beat,index});last=next;beat++;next+=step
       }
