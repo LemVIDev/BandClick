@@ -450,10 +450,11 @@ test('all preset cues play as single buffers across voice switches and repeated 
   let previous
   for(voiceIndex of [4,3,0]){
     env.prepareVoices()
+    assert.notDeepEqual(get('refrain').getChannelData(0),get('next').getChannelData(0))
     for (const name of names) for(let n=0;n<=8;n++){
       const cue=env.announcement(name+(n?' '+n:''))
       assert.equal(cue.length,1)
-      assert.equal(cue[0],voiceIndex===4 && name==='Refrain' ? 'cue:next:0' : 'cue:'+T.voicePart(name)+':'+n)
+      assert.equal(cue[0],'cue:'+T.voicePart(name)+':'+n)
       const samples=get(cue[0]).getChannelData(0)
       assert.ok(samples.some(x=>Math.abs(x)>.1))
       assert.ok(samples.every(x=>Math.abs(x)<=1))

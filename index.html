@@ -11953,8 +11953,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const voiceIds = {0:'voiceData',3:'voiceCalm',4:'voiceMale'};
     const data = JSON.parse($(voiceIds[store.get('bc.mixer',{}).voiceIndex] || 'voiceCalm').textContent);
     clips.clear();
-    // A missing recording uses Next, without an ordinal prefix.
-    if (data.refrain === data.next) delete data.refrain;
+    // Use the existing Calm female recording for the entire missing Refrain cue.
+    if (data.refrain === data.next) {
+      const fallback=JSON.parse($('voiceCalm').textContent);
+      data.refrain=fallback.refrain;
+      for(const key of ['in','ord1','ord2','ord3','ord4','ord5','ord6','ord7','ord8']) {
+        data['refrain:'+key]=fallback[key];
+      }
+    }
     for (const [key, encoded] of Object.entries(data)) {
       const pcm = atob(encoded);
       const buffer = ctx.createBuffer(1, pcm.length / 2, 16000);
@@ -12000,15 +12006,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function partClip(name) {
     const key = T.voicePart(name);
-    return clips.has(key) && !key.startsWith('cue:') && key !== 'in' && !key.startsWith('ord') ? key : 'next';
+    return clips.has(key) && !key.includes(':') && key !== 'in' && !key.startsWith('ord') ? key : 'next';
   }
   // Blend the trimmed speech at word boundaries in a single 16 kHz buffer.
   // Keep the cache with its source voice, never across voice changes.
   function connectedCue(key, number) {
     const id='cue:'+key+':'+number;
     if (clips.has(id)) return id;
-    const prefix=clips.get('ord'+number);
-    const parts=prefix ? [prefix, clips.get(key), clips.get('in')] : [clips.get(key), clips.get('in')];
+    const word=k=>clips.get(key+':'+k) || clips.get(k);
+    const prefix=word('ord'+number);
+    const parts=prefix ? [prefix, clips.get(key), word('in')] : [clips.get(key), word('in')];
     const overlap=parts.map((part,i)=>i ? Math.min(i===parts.length-1 ? 280 : 140,
       Math.floor(part.length/4),Math.floor(parts[i-1].length/4)) : 0);
     const size=parts.reduce((sum,part,i)=>sum+part.length-overlap[i],0);
@@ -12035,7 +12042,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const ordinal='ord'+number;
     const numbered=key!=='next' && clips.has(ordinal);
     if(countdown) return [connectedCue(key,numbered ? number : 0)];
-    return numbered ? [ordinal,key] : [key];
+    return numbered ? [clips.has(key+':'+ordinal) ? key+':'+ordinal : ordinal,key] : [key];
   }
   function phraseLength(words) {
     return words.reduce((sum,key)=>sum+clips.get(key).duration,0);
@@ -12048,7 +12055,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const key=partClip(name);
       words[0]=connectedCue(key,0);
       if(phraseLength(words)>room*1.65) words[0]=key;
-    } else if(words[0].startsWith('ord') && phraseLength(words)>room*1.65) words.shift();
+    } else if(words.length>1 && phraseLength(words)>room*1.65) words.shift();
     const length=phraseLength(words);
     if(length>room*1.65) return;
     const scale=Math.min(1,room/length);
@@ -16783,7 +16790,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     act(d,'Close',()=>d.close(),'wide go')
   },'wide')
   act(about5,'Backup & restore',backup5,'wide')
-  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC10 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
+  act(about5,'About BandClick',()=>{const d=sheet5('BandClick','2.0 RC11 · '+(androidBuild?'Android':'Web'));act(d,'Close',()=>d.close(),'wide')},'wide')
   document.addEventListener('DOMContentLoaded',()=>{
     if(!store.get('bc.tourDone',false))welcome5()
   },{once:true})
