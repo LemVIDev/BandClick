@@ -375,3 +375,24 @@ test('each offline voice supplies all the same labels and counts',()=>{
  const keys=id=>Object.keys(JSON.parse(page.split('id="'+id+'">')[1].split('</script>')[0])).sort()
  for(const name of ['voiceAwb','voiceRms']) assert.deepEqual(keys(name),keys('voiceData'))
 })
+
+test('first launch seeds editable charts once and keeps pickup timing after reload', () => {
+  const state = page.slice(page.indexOf('  const SAMPLE = {'), page.indexOf('  let settings = Object.assign', page.indexOf('  const SAMPLE = {')));
+  const data = new Map();
+  const store = { get: (k,d) => data.has(k) ? JSON.parse(data.get(k)) : d,
+    set: (k,v) => !!data.set(k,JSON.stringify(v)) };
+  const launch = () => JSON.parse(JSON.stringify(vm.runInNewContext(state+'\nsongs', {store})));
+  const first = launch();
+  assert.deepEqual(first.map(s => [s.bpm,T.normalize(s).endBar]), [[83,77],[96,76],[136,124]]);
+  assert.deepEqual(launch(),first);
+  const parts = T.normalize(first[1]).sections;
+  assert.equal(parts.reduce((n,s) => n+s.bars*s.beats,0),300);
+  assert.equal(parts[2].beats,2);
+  assert.equal(parts[6].beats,2);
+  first[0].name = 'My edited song';
+  first.splice(1);
+  store.set('bc.songs',first);
+  assert.deepEqual(launch(),first);
+  data.delete('bc.songs');
+  assert.equal(launch()[0].name,'Sample song');
+});

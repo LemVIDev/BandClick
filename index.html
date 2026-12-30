@@ -11747,12 +11747,36 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       { name: 'Outro', bars: 4 },
     ],
   };
+  function starterSongs() {
+    function chart(name, bpm, parts) {
+      return { name, bpm, beats: 4, den: 4, sub: 1, accent: '2111',
+        sections: parts.map(([name, bars, beats]) => beats
+          ? { name, bars, beats, den: 4, accent: '21' } : { name, bars }) };
+    }
+    return [
+      chart('The Reason — Hoobastank', 83, [
+        ['Intro', 2], ['Verse 1', 12], ['Chorus 1', 8], ['Verse 2', 12],
+        ['Chorus 2', 6], ['Bridge', 8], ['Verse 3 (Breakdown)', 8],
+        ['Chorus 3', 8], ['Outro Chorus', 8], ['Outro', 5],
+      ]),
+      chart('Bring Me to Life — Evanescence', 96, [
+        ['Intro', 4], ['Verse 1', 8], ['Pickup 1', 1, 2], ['Chorus 1', 8],
+        ['Interlude 1', 2], ['Verse 2', 6], ['Pickup 2', 1, 2], ['Chorus 2', 8],
+        ['Interlude 2', 8], ['Bridge 1', 8], ['Bridge 2', 8], ['Chorus 3', 8], ['Outro', 6],
+      ]),
+      chart('Still Into You — Paramore', 136, [
+        ['Intro', 4], ['Verse 1', 16], ['Pre-Chorus 1', 4], ['Chorus 1', 16],
+        ['Post-Chorus / Turnaround', 2], ['Verse 2', 16], ['Pre-Chorus 2', 4],
+        ['Chorus 2', 16], ['Instrumental / Solo', 8], ['Bridge 1 (Breakdown)', 8],
+        ['Bridge 2 (Build)', 8], ['Chorus 3 (Final)', 16], ['Outro', 6],
+      ]),
+    ];
+  }
   // Saved-data format. Bump SCHEMA when the song format changes and add a one-time step next to the schemaVer checks below.
   const SCHEMA = 2;
   const BPM_MIN = 20, BPM_MAX = 400;
   const storedSongs = store.get('bc.songs', null);
   let songs = Array.isArray(storedSongs) ? storedSongs.filter((x) => x && typeof x === 'object') : [];
-  if (!songs.length) songs = [SAMPLE];   // missing or damaged storage must never stop the app from starting
   const schemaVer = store.get('bc.version', 0);
   songs.forEach((sg) => {
     if (sg.bpm == null) {
@@ -11780,7 +11804,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (schemaVer < 2) { delete x.bpm; delete x.beats; delete x.den; delete x.sub; delete x.accent; delete x.mute; }
     });
   });
-  if (schemaVer < SCHEMA) { if (storedSongs) store.set('bc.songs', songs); store.set('bc.version', SCHEMA); }
+  // Seed after legacy migrations so the two pickup bars retain their meter.
+  // Older installs can have a version marker and an unsaved default library.
+  const firstLaunch = storedSongs === null && !schemaVer;
+  if (!songs.length) songs = firstLaunch ? starterSongs() : [SAMPLE];
+  if (schemaVer < SCHEMA) {
+    if ((!storedSongs && !firstLaunch) || store.set('bc.songs', songs)) store.set('bc.version', SCHEMA);
+  }
   let settings = Object.assign({ flash: true, vib: false, click: true, voice: true, mode: 'songs', tuner: { mode: 'chromatic', a4: 440 }, metro: { bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 2 }, sound: 'click', latency: 0, server: '', selected: 0 }, store.get('bc.settings', {}));
   // Hosted pages always use their own origin. Keep the legacy Android wrapper's saved host.
   const hosted = /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
