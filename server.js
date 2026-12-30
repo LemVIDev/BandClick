@@ -60,6 +60,22 @@ function serveTutorial(req, res) {
 }
 
 const server = http.createServer((req, res) => {
+  const route = req.url.split('?')[0];
+  if (route.startsWith('/icons/') || route === '/favicon.ico') {
+    const asset = route === '/favicon.ico' ? 'bandclick-48.png' : route.slice(7);
+    if (!['GET', 'HEAD'].includes(req.method) ||
+        !/^(site\.webmanifest|bandclick-(48|180|192|512)\.png)$/.test(asset)) {
+      res.writeHead(404); return res.end();
+    }
+    return fs.readFile(path.join(__dirname, 'icons', asset), (err, data) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, {
+        'Content-Type': asset.endsWith('.png') ? 'image/png' : 'application/manifest+json',
+        'Cache-Control': 'public, max-age=3600',
+      });
+      res.end(data);
+    });
+  }
   if (req.url.startsWith('/tutorials/')) return serveTutorial(req, res);
   if (req.url === '/api/song-finder') return findSong(req, res);
   if (req.url === '/health') { res.writeHead(200); return res.end('ok'); }

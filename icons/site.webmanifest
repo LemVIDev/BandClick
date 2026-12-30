@@ -1,0 +1,12 @@
+{
+  "name": "BandClick",
+  "short_name": "BandClick",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#10110f",
+  "background_color": "#10110f",
+  "icons": [
+    { "src": "/icons/bandclick-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/bandclick-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
