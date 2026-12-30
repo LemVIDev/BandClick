@@ -10,11 +10,10 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/BandClick.app
 bundle=com.lemvi.bandclick.ios
 xcrun simctl launch "$device" "$bundle"
-sleep 5
+sleep 10
 xcrun simctl io "$device" screenshot Welcome.png
 xcrun simctl terminate "$device" "$bundle"
-xcrun simctl spawn "$device" defaults write "$bundle" tourDone -bool YES
-xcrun simctl launch "$device" "$bundle"
-sleep 4
+xcrun simctl launch "$device" "$bundle" -tourDone YES
+sleep 7
 xcrun simctl io "$device" screenshot Play.png
 xcrun simctl terminate "$device" "$bundle"

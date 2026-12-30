@@ -47,8 +47,16 @@ jobs:
           zip -qr Project.zip BandClick.xcodeproj BandClick/Info.plist
       - uses: actions/upload-artifact@v4
         with:
-          name: BandClick-iOS
-          path: ios/*.zip
+          name: XcodeProject
+          path: ios/Project.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simulator
+          path: ios/Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UnsignedDevice
+          path: ios/UnsignedDevice.zip
       - name: Launch on iPhone simulator
         timeout-minutes: 5
         run: bash simulator-check.sh
