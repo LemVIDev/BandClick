@@ -15853,10 +15853,10 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     render()
   }
   const earLevels5={
-    Beginner:{ids:['maj','min'],count:2,tip:'Major or minor? Listen for the third.'},
-    Intermediate:{ids:['maj','min','dim','aug','sus2','sus4'],count:4,tip:'Compare major, minor, diminished, augmented and suspended chords.'},
-    Advanced:{ids:['maj','min','dim','aug','sus2','sus4','maj7','7','m7','dim7'],count:4,tip:'Ten chord types, including four kinds of seventh chord.'},
-    Expert:{count:6,tip:'All 14 chord types, including sixths, add9 and half-diminished chords.'}
+    Beginner:{ids:['maj','min','sus2','sus4'],tip:'Listen for major, minor, sus2 and sus4 chords.'},
+    Intermediate:{ids:['maj','min','dim','aug','sus2','sus4'],tip:'Compare major, minor, diminished, augmented and suspended chords.'},
+    Advanced:{ids:['maj','min','dim','aug','sus2','sus4','maj7','7','m7','dim7'],tip:'Ten chord types, including four kinds of seventh chord.'},
+    Expert:{tip:'All 14 chord types, including sixths, add9 and half-diminished chords.'}
   }
   function earGrade5(score,total){
     const percent=Math.round(score*100/total)
@@ -15878,7 +15878,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     while(targets.length<10)targets.push(...shuffled(pool))
     return targets.slice(0,10).map((answer,i)=>{
       const root=chords?roots[i]:answer
-      const options=shuffled(pool.filter(t=>t!==answer)).slice(0,(chords && level?level.count:4)-1)
+      const options=shuffled(pool.filter(t=>t!==answer)).slice(0,3)
       const notes=chords?answer.ivs.map(v=>48+root+v):[60+root]
       return {root,answer,notes,choices:shuffled([answer,...options])}
     })

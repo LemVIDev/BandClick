@@ -26,7 +26,8 @@ test('difficulty limits targets and choices without repeating a root',()=>{
     const quiz=deck(true,types,level)
     assert.equal(new Set(quiz.map(q=>q.root)).size,10)
     for(const q of quiz){
-      assert.equal(new Set(q.choices).size,level.count)
+      assert.equal(q.choices.length,4)
+      assert.equal(new Set(q.choices).size,4)
       assert.ok(q.choices.includes(q.answer))
       assert.ok(q.choices.every(t=>!level.ids || level.ids.includes(t.id)))
     }
