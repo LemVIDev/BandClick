@@ -766,7 +766,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
         <div class="grid2">
           <label>Beats per bar <input id="metroBeats" type="number" inputmode="numeric" min="1" max="32"></label>
           <label>Note value <select id="metroDen"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
-          <label class="span2">Count-in <select id="metroCountIn"><option value="0">None</option><option value="1">1 bar, with 3-2-1 countdown</option><option value="2">2 bars · 1 … 2 … 1 2 3 GO</option></select></label>
+          <label class="span2">Count-in <select id="metroCountIn"><option value="0">None</option><option value="1">1 bar, with 3-2-1 countdown</option><option value="2">2 bars</option></select></label>
           <label class="span2">Subdivision <select id="metroSub"><option value="1">Quarter notes</option><option value="2">Eighths</option><option value="3">Triplets</option><option value="4">Sixteenths</option></select></label>
         </div>
         <label class="check bare"><input type="checkbox" id="metroAccent"> Accent beat 1</label>
@@ -775,7 +775,7 @@ html:has(#scanBox[open]),body:has(#scanBox[open]){overflow:hidden;overscroll-beh
 
     <div id="songOpts" class="panel rows">
       <label class="inline">Count-in
-        <select id="countIn"><option value="0">None</option><option value="1">1 bar</option><option value="2" selected>2 bars · 1 … 2 … 1 2 3 GO</option></select>
+        <select id="countIn"><option value="0">None</option><option value="1">1 bar</option><option value="2" selected>2 bars</option></select>
       </label>
     </div>
     <div id="followNote" class="note hide">Following the host. Only the host can start, stop or jump.</div>
