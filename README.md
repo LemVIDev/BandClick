@@ -2,7 +2,7 @@
 
 **One band. One click.**
 
-[Open BandClick](https://bandclick-rwdl.onrender.com/) · [Download Android 2.0 RC6](https://raw.githubusercontent.com/LemVIDev/BandClick/a3a2d9b4d21e2ca5fc782a1f0043f488a33affba/BandClick.apk) · [Release notes](https://github.com/LemVIDev/BandClick/releases/tag/v2.0.0-rc6)
+[Open BandClick](https://bandclick-rwdl.onrender.com/) · [Download Android 2.0 RC7](https://raw.githubusercontent.com/LemVIDev/BandClick/d889ab9ba32a07acb9eec910e850449be15b0752/BandClick.apk) · [Release notes](https://github.com/LemVIDev/BandClick/releases/tag/v2.0.0-rc7)
 
 BandClick gives bands and worship teams a budget-friendly way to share a click track without investing in an expensive in-ear monitor (IEM) setup. Each musician can use their own phone and earphones to follow the same beat, count-ins and song cues.
 
