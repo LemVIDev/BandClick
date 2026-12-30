@@ -651,6 +651,9 @@ body.onstage { overflow: hidden; }
 .labShapes span{font:13px monospace;color:var(--accent)}
 .labNeck{overflow:auto;background:#191b17;border:1px solid var(--line);border-radius:16px;padding:10px 6px;margin-top:10px}
 .labNeck svg{width:554px;display:block;font:600 13px var(--font)}
+#toolWork label.scaleNotesSwitch{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--text);font-size:15px;min-height:44px}
+#toolWork .scaleNotesSwitch input{margin:0}
+.labNeck:not(.showAllNotes) .outsideScale{display:none}
 .labNeck g,.labWheel g{cursor:pointer}
 .labNeck .picked circle,.labNeck g:focus-visible circle{stroke:#66dcca;stroke-width:3}
 .labWheel svg{width:100%;display:block;text-anchor:middle;margin:15px auto 5px;font-weight:700;max-width:450px}
@@ -14743,7 +14746,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     })
     parent.append(node2('h3','Guitar voicings'),node2('p','Tap a shape to hear it. Lime marks the root. Numbers show suggested fingers, × means mute and ○ means open.'),cards)
   }
-  function neckView(parent,strings,root,pcs,names){
+  function neckView(parent,strings,root,pcs,names,scale=false){
     const box=node2('div','','labNeck')
     const h=36*strings.length+44
     let svg='<svg viewBox="0 0 554 '+h+'" aria-label="Strings and frets 0 to 12" xmlns="http://www.w3.org/2000/svg">'
@@ -14760,9 +14763,14 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       svg+=text(11,y+5,note2(m))+'<path stroke="#e2d1b9" stroke-width="'+(.7+i*.25)+'" d="M70 '+y+'H550"/>'
       for(let f=0;f<=12;f++){
         const midi=m+f,pc=midi%12,idx=pcs.indexOf(pc)
-        if(idx<0)continue
+        const outside=idx<0
+        if(outside&&!scale)continue
         const x=f?50+40*f:43,hit=pc===root
-        svg+='<g tabindex="0" role="button" aria-label="'+names[idx]+', string '+(i+1)+', fret '+f+'" data-midi="'+midi+'"><circle cx="'+x+'" cy="'+y+'" r="15" fill="'+(hit?'var(--accent)':'#292c25')+'" stroke="'+(hit?'var(--accent)':'#aaa')+'"/>'+text(x,y+5,names[idx],hit?'#10110f':'white')+'</g>'
+        const name=outside?note2(midi):names[idx]
+        const fill=hit?'var(--accent)':outside?'#422f24':'#292c25'
+        const stroke=hit?'var(--accent)':outside?'none':'#ccc'
+        const ink=hit?'#10110f':outside?'#d1baaa':'white'
+        svg+='<g class="'+(outside?'outsideScale':'tone')+'" tabindex="0" role="button" aria-label="'+name+', string '+(i+1)+', fret '+f+(outside?', outside scale':'')+'" data-midi="'+midi+'"><circle cx="'+x+'" cy="'+y+'" r="'+(outside?13:15)+'" fill="'+fill+'" stroke="'+stroke+'"/>'+text(x,y+5,name,ink)+'</g>'
       }
     })
     box.innerHTML=svg+'</svg>'
@@ -14770,7 +14778,23 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       const play=()=>{hearLesson([+g.dataset.midi]);box.querySelector('.picked')?.classList.remove('picked');g.classList.add('picked')}
       g.onclick=play;g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();play()}}
     }
-    parent.append(node2('h3','Fretboard'),box,node2('small','Swipe for all 12 frets. Tap a note to hear it. Lime marks the root.'))
+    parent.append(node2('h3','Fretboard'))
+    const hint=node2('small','Swipe for all 12 frets. Tap a note to hear it. The accent color marks the root.')
+    if(scale){
+      const label=node2('label','Show all notes','scaleNotesSwitch')
+      const toggle=node2('input')
+      toggle.type='checkbox'
+      toggle.checked=store.get('bc.scaleAllNotes',false)
+      function updateNotes(){
+        box.classList.toggle('showAllNotes',toggle.checked)
+        hint.textContent=toggle.checked?'The accent color marks the root. Outlined notes belong to the scale. Tap any note to hear it.':'Swipe for all 12 frets. Tap a note to hear it. The accent color marks the root.'
+      }
+      toggle.onchange=()=>{store.set('bc.scaleAllNotes',toggle.checked);updateNotes()}
+      updateNotes()
+      label.append(toggle)
+      parent.append(label)
+    }
+    parent.append(box,hint)
   }
   const keyLabels=['C','G','D','A','E','B','F♯','D♭','A♭','E♭','B♭','F']
   const signatureSteps=['F♯','C♯','G♯','D♯','A♯','E♯']
@@ -15030,7 +15054,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       const board=node2('div','','piano')
       if(strings.length){
         if(!scale&&instrument.value==='Guitar')guitarShapes(result,r,t)
-        neckView(result,strings,r,pcs,names)
+        neckView(result,strings,r,pcs,names,scale)
         if(!scale&&instrument.value!=='Guitar'){
           let best,score=Infinity
           for(let start=1;start<=12;start++){
