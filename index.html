@@ -15920,9 +15920,23 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
         const q=game.deck[game.index]
         const title=t=>chords?note2(t.root)+t.sym:note2(t)
         const listen=()=>hearLesson(q.notes,0)
-        box.replaceChildren(node2('strong',(chords?'Chord':'Note')+' recognition · '+(game.index+1)+' / '+game.deck.length))
-        act(box,'▶︎ Listen again',listen,'wide go')
-        const grid=group5(box,'two earAnswers5',chords?'What chord is playing?':'What note is playing?')
+        const total=game.deck.length
+        const heading=node2('div','','earHeader')
+        const progress=node2('div','','earTrack')
+        function updateProgress(){
+          heading.replaceChildren(node2('strong','Question '+(game.index+1)+' / '+total),node2('span',game.score+' correct'))
+          progress.replaceChildren(...game.deck.map((item,i)=>node2('i','',item.pick===undefined?(i===game.index?'current':''):item.pick===item.answer?'hit':'miss')))
+        }
+        updateProgress()
+        box.replaceChildren(heading,progress)
+        const prompt=node2('div',chords?'What chord is playing?':'What note is playing?','earPrompt')
+        box.append(prompt)
+        const replay=act(box,'Listen again',listen,'wide earReplay')
+        const wave=node2('span','','earWave')
+        wave.setAttribute('aria-hidden','true')
+        for(const h of [6,13,20,10,16,7]){const bar=node2('i');bar.style.height=h+'px';wave.append(bar)}
+        replay.prepend(wave)
+        const grid=group5(box,'two earAnswers5')
         const answered=()=>q.pick!==undefined
         const buttons=q.choices.map(choice=>{
           const b=act(grid,title(choice),()=>{
@@ -15937,20 +15951,46 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
           return b
         })
         function feedback(){
+          updateProgress()
+          const correct=q.pick===q.answer
+          const final=game.index===total-1
+          const grade=node2('div','', 'earGrade5')
+          grade.setAttribute('role','status')
+          const score=earGrade5(game.score,game.index+1)
+          const answerText=title(q.answer)+(chords?' · '+q.notes.map(note2).join(' – '):'')
+          if(final){
+            const [letter,percent]=score.split(' · ')
+            const ring=node2('div',letter,'earRing')
+            ring.style.setProperty('--score',percent)
+            const summary=node2('div')
+            summary.append(node2('span','Final grade · '+(chords?difficulty.value:'Note')),
+              node2('strong',percent),node2('div',game.score+' of '+total+' correct'))
+            grade.classList.add('earFinal')
+            grade.append(ring,summary)
+            box.replaceChildren(grade,progress)
+            box.append(node2('div',(correct?'Correct! ':'Last answer · ')+answerText,'earLast'),
+              node2('div','All time · '+stats.hits+' of '+stats.total+' correct','earLast'))
+            act(box,'New quiz',start,'wide go')
+            const missed=game.deck.filter(item=>item.pick!==item.answer)
+            box.append(node2('div',missed.length?'Review missed answers':'Perfect score!','earPrompt'))
+            if(missed.length)box.append(node2('div','Tap a row to hear the correct answer.','earLast'))
+            game.deck.forEach((item,i)=>{
+              if(item.pick===item.answer)return
+              const row=act(box,'',()=>hearLesson(item.notes,0),'earReview')
+              row.append(node2('span',String(i+1).padStart(2,'0')),node2('span','You chose '+title(item.pick)),node2('strong',title(item.answer)))
+            })
+            box.scrollIntoView({block:'start'})
+            return
+          }
           buttons.forEach((b,i)=>{
             b.disabled=true
             if(q.choices[i]===q.answer)b.classList.add('go')
+            else if(q.choices[i]===q.pick)b.classList.add('earWrong')
           })
-          const result=node2('p',(q.pick===q.answer?'Correct! ':'Answer · ')+title(q.answer))
-          if(chords)result.append(' · '+q.notes.map(note2).join(' – '))
-          result.setAttribute('role','status')
-          const final=game.index===game.deck.length-1
-          const grade=node2('div','', 'earGrade5')
-          grade.append(node2('strong',(final?'Final grade ':'Grade so far ')+earGrade5(game.score,game.index+1)),
-            node2('span','Score '+game.score+'/'+(game.index+1)+' · All time '+stats.hits+'/'+stats.total))
-          box.append(result,grade)
-          if(final)act(box,'New quiz',start,'wide go')
-          else act(box,'Next question',()=>{game.index++;show()},'wide go')
+          grade.append(node2('strong',(correct?'Correct! ':'Answer · ')+answerText),
+            node2('span','Grade so far '+score+'  ·  '+game.score+'/'+(game.index+1)+' correct'))
+          box.append(grade)
+          act(box,'Next question',()=>{game.index++;show()},'wide go')
           const advance=box.lastElementChild
           if(chords)board5(box,q.root,q.answer.ivs)
           advance.scrollIntoView({block:'nearest'})
@@ -15963,7 +16003,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       }
       if(sessions.has(key))show()
       else {
-        box.replaceChildren(node2('p',chords?level.tip+' Choose from four chords with different roots.':'Listen to a single note and choose its name.'))
+        box.replaceChildren(node2('strong',chords?'Identify the chord':'Identify the note','earPrompt'),node2('p',chords?level.tip+' Choose from four chords with different roots.':'Listen to a single note and choose its name.'))
         act(box,'Start 10 questions',start,'wide go')
       }
     }
@@ -16622,6 +16662,29 @@ body.reduce5 *{animation:none!important;transition:none!important;scroll-behavio
 #toolWork .earAnswers5 button{line-height:1.15;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;font-size:19px;font-weight:700;padding:6px 3px}
 #toolWork .earAnswers5 small{margin:0;color:inherit;opacity:.8;font-size:13px;font-weight:500}
 .earAnswers5 button.go:disabled{opacity:1}
+.earHeader,.earTrack,.earWave,#toolWork .earReplay{display:flex;align-items:center}
+.earHeader{justify-content:space-between;font-size:14px}
+.earHeader span,.earReview strong{color:var(--accent)}
+.earTrack{gap:4px;margin:12px 0 16px}
+.earTrack i{height:5px;flex:1;border-radius:4px;background:var(--line)}
+.earTrack .current{background:var(--text)}
+.earTrack .hit,.earWave i{background:var(--accent)}
+.earTrack .miss{background:#f99780}
+.earPrompt{display:block;font-size:19px;font-weight:700;margin:10px 0}
+#toolWork .earReplay{justify-content:center;gap:10px;color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);font-weight:650;margin:12px 0}
+.earWave{gap:2px}
+.earWave i{width:3px;border-radius:4px}
+#toolWork .earAnswers5 button{min-height:70px;font-size:22px;border:1px solid var(--line)}
+#toolWork .earAnswers5 .earWrong{opacity:1;color:#ffac98;background:#402723;border-color:#d98069}
+.earGrade5{border-top:1px solid var(--line);padding-top:12px}
+.earLast,.earReview span{color:var(--muted);font-size:14px}
+.earLast{margin:6px 0}
+.earGrade5.earFinal{border:none;display:flex;align-items:center;gap:16px;margin:0;padding:4px 0}
+.earFinal strong{display:block;font-size:32px;line-height:1.25;color:var(--text)}
+.earRing{display:grid;place-items:center;flex:none;width:88px;height:88px;border-radius:50%;background:radial-gradient(closest-side,var(--surface,#191b17) 83%,transparent 85%),conic-gradient(var(--accent) var(--score),var(--line) 0);font-size:38px;font-weight:800;color:var(--text)}
+#toolWork .earReview{display:flex;width:100%;gap:10px;align-items:center;justify-content:flex-start;padding:10px;margin:7px 0}
+.earReview strong{margin-left:auto;white-space:nowrap}
+.earReview strong::before{content:'';display:inline-block;border:5px solid transparent;border-left:8px solid currentColor}
 #toolTiles{margin-top:16px}
 #tab-tuner.full5{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:20px}
 #digit5,.big5{font-size:clamp(42px,11vw,64px);color:var(--accent);font-weight:800;text-align:center}
