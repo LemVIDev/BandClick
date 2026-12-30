@@ -283,7 +283,7 @@ test('audio scheduler locks voice to clicks on first start, restart, loop and re
     return voices.filter(v => v.at <= finish + 0.001).map(v => clips[v.buffer.length]);
   }
   assert.deepEqual(exercise(60,'Verse 1',false,false), ['ord1','verse','in','3','2','1']);
-  assert.deepEqual(exercise(60,'Chorus 2',false,false), ['ord2','chorus','in','3','2','1']);
+  assert.deepEqual(exercise(60,'Chorus 2',false,false), ['cue:chorus:2','3','2','1']);
   assert.deepEqual(exercise(180,'Ad lib',true,false), ['next','in','fast3','fast2','fast1','next','in','fast3','fast2','fast1']);
   assert.deepEqual(exercise(120,'Metronome',false,true), ['3','2','1','go']);
   exercise(120,'Chorus',true,false,true);

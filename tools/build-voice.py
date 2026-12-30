@@ -9,6 +9,7 @@ import sys
 page = Path(__file__).resolve().parent.parent / 'index.html'
 # Short clips share one speaker. Leading silence would shift the audible count.
 phrases = {
+    **{'cue:chorus:'+str(i): prefix+'chorus in' for i, prefix in enumerate(['', 'first ', 'second ', 'third '])},
     'in': 'in', **{'ord'+str(i): word for i, word in enumerate('first second third fourth fifth sixth seventh eighth'.split(), 1)},
     '3': 'three', '2': 'two', '1': 'one', 'go': 'go',
     'fast3': 'three', 'fast2': 'two', 'fast1': 'one',
