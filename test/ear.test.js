@@ -20,3 +20,19 @@ for(const chords of [false,true]){
     }
   })
 }
+const {levels,grade}=vm.runInNewContext(page.slice(page.indexOf('const earLevels5='),page.indexOf('function earDeck5'))+';({levels:earLevels5,grade:earGrade5})')
+test('difficulty limits targets and choices without repeating a root',()=>{
+  for(const level of Object.values(levels)){
+    const quiz=deck(true,types,level)
+    assert.equal(new Set(quiz.map(q=>q.root)).size,10)
+    for(const q of quiz){
+      assert.equal(new Set(q.choices).size,level.count)
+      assert.ok(q.choices.includes(q.answer))
+      assert.ok(q.choices.every(t=>!level.ids || level.ids.includes(t.id)))
+    }
+  }
+})
+test('grades reflect questions answered and final thresholds',()=>{
+  assert.equal(grade(2,3),'D · 67%')
+  assert.deepEqual([10,9,8,7,6,5,0].map(n=>grade(n,10)[0]),['A','A','B','C','D','F','F'])
+})

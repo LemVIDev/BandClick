@@ -350,7 +350,7 @@ body:has(dialog[open]) { overflow: hidden; }
   text-align: center; font: 700 26px/40px var(--numbers); letter-spacing: -1px; border: none; color: var(--accent); }
 #answer .answer-stats input:placeholder-shown, #answerTotal.missing { color: var(--muted); font: 500 14px/40px var(--font); letter-spacing: -.3px; }
 #answer .answer-stats input:focus { font-size: 21px; }
-.answer-row { display: grid; grid-template-columns: minmax(0, 1fr) 82px 36px; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); }
+.answer-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 68px 36px; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); }
 .answer-row.heading { padding: 6px 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .answer-row.heading span + span { text-align: center; }
 #answer .answer-row input { padding: 0; min-width: 0; background: none; border-color: transparent; font-size: 16px; font-weight: 550; }
@@ -375,7 +375,7 @@ body:has(dialog[open]) { overflow: hidden; }
 #answerFoot .go { flex: 1.25; }
 @media (max-width: 355px) {
   .answer-body { padding-inline: 12px; }
-  .answer-row { grid-template-columns: minmax(0,1fr) 69px 32px; }
+  .answer-row { grid-template-columns: 32px minmax(0,1fr) 60px 32px;gap:3px; }
 }
 .finder-timing { display: grid; grid-template-columns: .85fr 1fr 1fr; gap: 8px; margin-top: 17px; border-top: 1px solid var(--line); padding-top: 16px; }
 .finder-timing label { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -1074,7 +1074,7 @@ body:has(#coach[open]){overflow:hidden}
       </div>
       <p id="answerDuration" class="note" aria-live="polite"></p>
       <div id="choices"></div>
-      <div class="answer-row heading"><span>Section</span><span>Bars</span></div>
+      <div class="answer-row heading"><i></i><span>Section</span><span>Bars</span></div>
       <div id="answerRows"></div>
       <p class="note" id="unknownParts">Section lengths unknown</p>
       <button type="button" class="ghost" id="addAnswerRow">+ Add section</button>
@@ -12517,6 +12517,101 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   songMenu.append(cmd('Cancel','Cancel',()=>songMenu.close()))
   tools.append(find,cmd('New song','+',()=>{$('newSong').click();window.scrollTo(0,0)}))
 
+  // Preview shifts with transforms. Only commit the order on pointer release.
+  function moveRow(list,from,to){
+    const anchor=list.children[to]
+    list.insertBefore(list.children[from],to>from?anchor.nextSibling:anchor)
+  }
+  function enableSectionDrag(handle,item,commit){
+    const list=item.parentElement
+    const scroller=list.closest('.answer-body')
+    let suppressClick=false
+    handle.addEventListener('click',e=>{
+      if(suppressClick && e.detail){e.preventDefault();e.stopImmediatePropagation()}
+      suppressClick=false
+    },true)
+    handle.onpointerdown=e=>{
+      if(e.button!==0 || !e.isPrimary || list.classList.contains('sortingParts'))return
+      suppressClick=false
+      const id=e.pointerId
+      const start=e.clientY
+      let y=start,active=false,animation,previous,from,target,items,tops,heights
+      handle.setPointerCapture(id)
+      function begin(){
+        document.activeElement?.blur()
+        items=Array.from(list.children)
+        from=target=items.indexOf(item)
+        tops=items.map(r=>r.offsetTop)
+        heights=items.map(r=>r.offsetHeight)
+        list.classList.add('sortingParts')
+        item.classList.add('liftedPart')
+        active=suppressClick=true
+        previous=performance.now()
+        animation=requestAnimationFrame(scroll)
+      }
+      function preview(){
+        const delta=y-start+origin-list.getBoundingClientRect().top
+        const last=items.length-1
+        const offset=Math.max(tops[0]-tops[from],Math.min(delta,tops[last]+heights[last]-tops[from]-heights[from]))
+        item.style.transform='translateY('+offset+'px)'
+        let next=from
+        const top=tops[from]+offset
+        while(next>0 && top<tops[next-1]+heights[next-1]/2)next--
+        while(next<last && top+heights[from]>tops[next+1]+heights[next+1]/2)next++
+        if(next===target)return
+        target=next
+        items.forEach((r,i)=>{
+          if(i===from)return
+          const shift=i>=target && i<from?1:i<=target && i>from?-1:0
+          r.style.transform=shift?'translateY('+shift*heights[from]+'px)':''
+        })
+      }
+      function scroll(now){
+        if(!item.isConnected || !item.getClientRects().length)return finish(false)
+        const bounds=scroller?.getBoundingClientRect()
+        const top=bounds?.top??document.querySelector('.apphead').getBoundingClientRect().bottom
+        const bottom=bounds?.bottom??document.querySelector('#editor .savebar').getBoundingClientRect().top
+        const edge=Math.min(60,(bottom-top)/4)
+        const speed=Math.max(-1,Math.min(1,(y<top+edge?y-top-edge:Math.max(0,y-bottom+edge))/edge))
+        if(speed){
+          const amount=speed*Math.min(32,now-previous)*.65
+          if(scroller)scroller.scrollTop+=amount
+          else window.scrollBy(0,amount)
+          preview()
+        }
+        previous=now
+        animation=requestAnimationFrame(scroll)
+      }
+      function finish(drop){
+        handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null
+        window.removeEventListener('blur',cancel)
+        if(!active)return
+        cancelAnimationFrame(animation)
+        const before=items.map(r=>r.getBoundingClientRect().top)
+        list.classList.remove('sortingParts')
+        item.classList.remove('liftedPart')
+        items.forEach(r=>r.style.transform='')
+        if(drop && target!==from)commit(from,target)
+        if(document.body.classList.contains('reduce5') || matchMedia('(prefers-reduced-motion: reduce)').matches)return
+        items.forEach((r,i)=>{
+          const dy=before[i]-r.getBoundingClientRect().top
+          if(Math.abs(dy)>1)r.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:170,easing:'ease-out'})
+        })
+      }
+      const origin=list.getBoundingClientRect().top
+      const cancel=()=>finish(false)
+      window.addEventListener('blur',cancel)
+      handle.onpointermove=ev=>{
+        if(ev.pointerId!==id)return
+        y=ev.clientY
+        if(!active && Math.abs(y-start)<6)return
+        if(!active)begin()
+        preview()
+      }
+      handle.onpointerup=ev=>{if(ev.pointerId===id)finish(true)}
+      handle.onpointercancel=handle.onlostpointercapture=cancel
+    }
+  }
   function renderEditor() {
     const box = $('editor'); box.innerHTML = '';
     editIdx = Math.min(editIdx, songs.length - 1);
@@ -12618,18 +12713,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     function move(i,j){
       if(i===j||j<0||j>=song.sections.length)return
       song.sections.splice(j,0,song.sections.splice(i,1)[0])
-      redraw(j).querySelector('button').focus({preventScroll:true})
+      moveRow(parts,i,j)
+      moveRow(strip,i,j)
+      markDirty()
+      refresh()
     }
     const addPart=cmd('Add part','+',()=>{
       song.sections.push({name:'New part',bars:+song.sections.at(-1).bars||4})
       redraw(song.sections.length-1).querySelector('input').select()
     })
     box.append(el('div',{class:'partsHeading'},[el('strong',{text:'Parts'}),total,addPart]),scale,strip,parts)
-    song.sections.forEach((part,i)=>{
+    song.sections.forEach(part=>{
       const label=bind(el('input',{type:'text','aria-label':'Part name',placeholder:'Part name'}),part,'name',false)
       const length=bind(el('input',{type:'number','aria-label':'Number of bars',min:1,max:999,inputmode:'numeric'}),part,'bars',true)
       label.oninput=length.oninput=refresh
       const handle=cmd('Part options and reorder','',()=>{
+        const i=song.sections.indexOf(part)
         const panel=el('dialog',{class:'editorMenu','aria-label':'Part options'})
         function action(text,fn,disabled){
           const b=cmd(text,text,()=>{panel.close();fn()})
@@ -12649,23 +12748,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const row=el('div',{class:'partLine'},[label,el('small'),length,el('span',{text:'bars'}),handle])
       const wrap=node2('div');wrap.append(row,partOptions(part));parts.append(wrap)
       strip.append(cmd('Go to part','',()=>{row.scrollIntoView({block:'center'});label.select()}))
-      let origin,target=i,drag=false
-      handle.onpointerdown=e=>{
-        origin=e.clientY;target=i;drag=false
-        handle.setPointerCapture(e.pointerId)
-      }
-      handle.onpointermove=e=>{
-        if(!handle.hasPointerCapture(e.pointerId)||Math.abs(e.clientY-origin)<6&&!drag)return
-        drag=true
-        if(e.clientY<100||e.clientY>innerHeight-145)window.scrollBy(0,e.clientY<100?-12:12)
-        parts.children[target].classList.remove('dropHere')
-        const rect=row.getBoundingClientRect()
-        target=Math.min(parts.children.length-1,Math.max(0,i+Math.round((e.clientY-rect.top-rect.height/2)/(rect.height+10))))
-        parts.children[target].classList.add('dropHere')
-      }
-      handle.onpointercancel=()=>{parts.children[target].classList.remove('dropHere');drag=false}
-      handle.onpointerup=()=>{parts.children[target].classList.remove('dropHere');if(drag)move(i,target)}
-      handle.addEventListener('click',e=>{if(drag&&e.detail){e.stopImmediatePropagation();drag=false}},true)
+      enableSectionDrag(handle,wrap,move)
     })
     refresh()
     box.appendChild(el('div', { class: 'savebar' }, [
@@ -12822,7 +12905,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       row.append(help);
     }
     row.timing=Object.fromEntries(['bpm','beats','den','sub','accent'].filter(k=>info[k]!=null).map(k=>[k,info[k]]))
-    rows.append(row);
+    const grip=cmd('Reorder section','',()=>{
+      const panel=el('dialog',{class:'editorMenu','aria-label':'Reorder section'})
+      panel.append(el('h2',{text:label.value||'Section'}))
+      for(const step of [-1,1]){
+        const title=step<0?'Move up':'Move down'
+        const button=cmd(title,title,()=>{
+          const index=Array.from(rows.children).indexOf(row)
+          moveRow(rows,index,index+step)
+          panel.close()
+          grip.focus()
+        })
+        button.disabled=!(step<0?row.previousElementSibling:row.nextElementSibling)
+        panel.append(button)
+      }
+      panel.append(cmd('Cancel','Cancel',()=>panel.close()))
+      panel.onclose=()=>panel.remove()
+      document.body.append(panel)
+      panel.showModal()
+    })
+    grip.className='sectionGrip'
+    grip.append(el('span'))
+    row.prepend(grip)
+    rows.append(row)
+    enableSectionDrag(grip,row,(from,to)=>moveRow(rows,from,to))
     return label;
   }
   $('addAnswerRow').onclick = () => { addRow('', null).focus(); updateTotal(); };
@@ -15722,7 +15828,18 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     }
     render()
   }
-  function earDeck5(chords,types){
+  const earLevels5={
+    Beginner:{ids:['maj','min'],count:2,tip:'Major or minor? Listen for the third.'},
+    Intermediate:{ids:['maj','min','dim','aug','sus2','sus4'],count:4,tip:'Compare major, minor, diminished, augmented and suspended chords.'},
+    Advanced:{ids:['maj','min','dim','aug','sus2','sus4','maj7','7','m7','dim7'],count:4,tip:'Ten chord types, including four kinds of seventh chord.'},
+    Expert:{count:6,tip:'All 14 chord types, including sixths, add9 and half-diminished chords.'}
+  }
+  function earGrade5(score,total){
+    const percent=Math.round(score*100/total)
+    const letter=percent>=90?'A':percent>=80?'B':percent>=70?'C':percent>=60?'D':'F'
+    return letter+' · '+percent+'%'
+  }
+  function earDeck5(chords,types,level){
     function shuffled(values){
       const copy=values.slice()
       for(let i=copy.length-1;i>0;i--){
@@ -15732,10 +15849,12 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
       return copy
     }
     const roots=shuffled(Array.from({length:12},(_,n)=>n))
-    const pool=chords?types:roots
-    return shuffled(pool).slice(0,10).map((answer,i)=>{
+    const pool=chords?types.filter(t=>!level?.ids || level.ids.includes(t.id)):roots
+    const targets=[]
+    while(targets.length<10)targets.push(...shuffled(pool))
+    return targets.slice(0,10).map((answer,i)=>{
       const root=chords?roots[i]:answer
-      const options=shuffled(pool.filter(t=>t!==answer)).slice(0,3)
+      const options=shuffled(pool.filter(t=>t!==answer)).slice(0,(chords && level?level.count:4)-1)
       const notes=chords?answer.ivs.map(v=>48+root+v):[60+root]
       return {root,answer,notes,choices:shuffled([answer,...options])}
     })
@@ -15743,24 +15862,35 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
   function ear5(p){
     const modes=group5(p,'earModes5')
     const box=group5(p)
-    const sessions=[null,null]
+    const sessions=new Map()
+    const difficulty=choose(modes.parentElement,'Difficulty',Object.keys(earLevels5),()=>{
+      store.set('bc.ear.level',difficulty.value)
+      select(1)
+    })
+    difficulty.value=store.get('bc.ear.level','Beginner')
+    if(!difficulty.value)difficulty.value='Beginner'
+    const levelRow=difficulty.parentElement
+    levelRow.className='earLevel5'
+    box.before(levelRow)
     function select(mode){
       hushLesson()
       const chords=mode===1
-      const key=chords?'bc.ear.chord':'bc.ear.note'
+      levelRow.hidden=!chords
+      const level=chords?earLevels5[difficulty.value]:null
+      const key=chords?'bc.ear.chord.'+difficulty.value:'bc.ear.note'
       const stats=store.get(key,{hits:0,total:0})
       ;[...modes.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
       function start(){
-        sessions[mode]={deck:earDeck5(chords,labTypes),index:0,score:0}
+        sessions.set(key,{deck:earDeck5(chords,labTypes,level),index:0,score:0})
         show()
       }
       function show(){
-        const game=sessions[mode]
+        const game=sessions.get(key)
         const q=game.deck[game.index]
         const title=t=>chords?note2(q.root)+t.sym:note2(t)
         const listen=()=>hearLesson(q.notes,0)
         box.replaceChildren(node2('strong',(chords?'Chord':'Note')+' recognition · '+(game.index+1)+' / '+game.deck.length))
-        act(box,'▶ Listen again',listen,'wide go')
+        act(box,'▶︎ Listen again',listen,'wide go')
         const grid=group5(box,'two earAnswers5',chords?'What chord is playing?':'What note is playing?')
         const answered=()=>q.pick!==undefined
         const buttons=q.choices.map(choice=>{
@@ -15783,17 +15913,26 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
           const result=node2('p',(q.pick===q.answer?'Correct! ':'Answer · ')+title(q.answer))
           if(chords)result.append(' · '+q.notes.map(note2).join(' – '))
           result.setAttribute('role','status')
-          box.append(result,node2('strong','Score '+game.score+'/'+(game.index+1)+' · All time '+stats.hits+'/'+stats.total))
-          if(game.index===game.deck.length-1)act(box,'New quiz',start,'wide go')
+          const final=game.index===game.deck.length-1
+          const grade=node2('div','', 'earGrade5')
+          grade.append(node2('strong',(final?'Final grade ':'Grade so far ')+earGrade5(game.score,game.index+1)),
+            node2('span','Score '+game.score+'/'+(game.index+1)+' · All time '+stats.hits+'/'+stats.total))
+          box.append(result,grade)
+          if(final)act(box,'New quiz',start,'wide go')
           else act(box,'Next question',()=>{game.index++;show()},'wide go')
+          const advance=box.lastElementChild
           if(chords)board5(box,q.root,q.answer.ivs)
+          advance.scrollIntoView({block:'nearest'})
         }
         if(answered())feedback()
-        else listen()
+        else {
+          listen()
+          box.scrollIntoView({block:'nearest'})
+        }
       }
-      if(sessions[mode])show()
+      if(sessions.has(key))show()
       else {
-        box.replaceChildren(node2('p',chords?'Listen to a chord and choose its name. All four choices share the same root.':'Listen to a single note and choose its name.'))
+        box.replaceChildren(node2('p',chords?level.tip+' Choose from '+level.count+' chords with the same root.':'Listen to a single note and choose its name.'))
         act(box,'Start 10 questions',start,'wide go')
       }
     }
@@ -15866,7 +16005,7 @@ return {TYPES,CHORDS,shapesFor,shapeTitle,altVoicing,chordSVG,ALTS,DEG,OPEN,NOTE
     'Pick an instrument, root and chord type. Tap a shape to hear it. × means muted, 0 means open. Swipe the fretboard to explore higher positions.',
     'Pick a scale and tap notes to listen. Start slowly with the practice metronome and increase the tempo as you get comfortable.',
     'Transpose changes key. Capo keeps the original sound with different shapes. For example, play C at fret 2 to sound D. Easy Chords ranks positions by common open shapes.',
-    'Choose Note to identify one pitch or Chord to identify a chord type. Each quiz has ten randomized questions. Listen again repeats the same sound. Each mode keeps its own score.',
+    'Choose Note to identify one pitch or Chord to identify a chord type. Each quiz has ten randomized questions. Listen again repeats the same sound. Each difficulty keeps its own score. Grades are A for 90% or more, B for 80%, C for 70%, D for 60% and F below 60%.',
     'Choose a key to see suggested chords. Tap to add, drag the grip to reorder and set beats for each chord. Change the key to add other chords. Save by name.',
     'Tap a key to see related chords. Move clockwise by fifths. Select a degree to hear its chord and explore the notes.',
     'Select Songs for an arrangement or Metronome for a steady pulse. Set the count-in and tap Start. Tap a part to start there.',
@@ -16366,8 +16505,16 @@ body:has(#tab-songs.on) .songTools,.editHeading,.tempoLine,.partsHeading,.partLi
 .partLine input[type=number]{width:3.6ch;text-align:right;color:var(--tint);font-size:16px}
 .partLine>span{color:var(--tint);font-size:13px}
 .partLine button{touch-action:none;cursor:grab;min-width:36px}
-.partLine button span{display:block;margin:auto;width:12px;height:18px;background:radial-gradient(circle,var(--muted) 1px,transparent 1.6px) 0 0/6px 6px}
-.partLine.dropHere{outline:2px solid var(--accent)}
+.partLine button span,.sectionGrip span{display:block;margin:auto;width:12px;height:18px;background:radial-gradient(circle,var(--muted) 1px,transparent 1.6px) 0 0/6px 6px}
+#answer .sectionGrip{padding:0;border:none;background:none;min-width:0;min-height:44px;touch-action:none;cursor:grab}
+.answer-row>small{grid-column:2/-1}
+.editParts,#answerRows{position:relative;overflow-anchor:none}
+.editParts>div{display:flow-root}
+.sortingParts>div{transition:transform 160ms ease-out}
+.sortingParts>.liftedPart{position:relative;z-index:3;transition:none;background:var(--surface-2);border-radius:12px;box-shadow:0 8px 20px #0008,inset 0 0 0 2px var(--accent)}
+.liftedPart .partLine{background:transparent}
+.liftedPart .partLine button,.liftedPart .sectionGrip{cursor:grabbing}
+@media(prefers-reduced-motion:reduce){.sortingParts>div{transition:none}}
 .editorMenu{width:min(100%,420px);max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:18px}
 .editorMenu .toolbar{display:block}
 .editorMenu button{display:block;width:100%;margin:0!important;min-height:48px;text-align:left;font-size:16px;background:none;padding:0 12px}
@@ -16433,11 +16580,16 @@ body:has(.prefs5:not([hidden])) :is(.apphead,main>.tab),.prefs5[hidden],#toolMen
 body.reduce5 *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 #tab-tuner #toolTiles button{align-items:center;justify-content:center;gap:9px;min-height:120px;text-align:center;padding:12px;font-size:16px;line-height:1.2;border-radius:18px}
 #toolTiles svg{width:40px;height:40px;stroke:var(--accent);fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.earLevel5:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.earLevel5 .bc-choice,.earLevel5 select{max-width:65%;width:auto}
+.earGrade5{display:grid;gap:3px;margin:10px 0;font-size:14px;color:var(--muted)}
+.earGrade5 strong{font-size:18px;color:var(--accent)}
 .earModes5{display:flex;padding:4px;background:var(--surface-2);border-radius:14px;gap:4px}
 .earModes5 button{flex:1;background:transparent;border:none;font-weight:700}
 .earModes5 button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
-.earAnswers5 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:68px;font-size:20px;font-weight:700;padding:9px 3px}
-.earAnswers5 small{color:inherit;opacity:.8;font-size:13px;font-weight:500}
+.earLevel5+.box5,.earLevel5+.box5 .wide{scroll-margin:82px 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px)}
+#toolWork .earAnswers5 button{line-height:1.15;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;font-size:19px;font-weight:700;padding:6px 3px}
+#toolWork .earAnswers5 small{margin:0;color:inherit;opacity:.8;font-size:13px;font-weight:500}
 .earAnswers5 button.go:disabled{opacity:1}
 #toolTiles{margin-top:16px}
 #tab-tuner.full5{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:20px}
