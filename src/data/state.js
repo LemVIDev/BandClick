@@ -2,6 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const q = s => document.querySelector(s);
   const androidBuild = false;
+  const serviceOrigin = location.origin;
   const ICON = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 5.5v13l11-6.5z"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -89,12 +90,12 @@
   let settings = Object.assign({ flash: true, vib: false, click: true, voice: true, mode: 'songs', tuner: { mode: 'chromatic', a4: 440 }, metro: { bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 2 }, sound: 'click', latency: 0, server: '', selected: 0 }, store.get('bc.settings', {}));
   // Hosted pages always use their own origin. Keep the legacy Android wrapper's saved host.
   const hosted = /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
-  const homeServer = hosted ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host : settings.server;
+  const homeServer = hosted ? serviceOrigin.replace(/^http/, 'ws') : settings.server;
   let sessionServer = homeServer;
   settings.tuner = Object.assign({ mode: 'chromatic', a4: 440 }, settings.tuner || {});
   settings.metro = Object.assign({ bpm: 100, beats: 4, den: 4, sub: 1, accent: true, countIn: 1 }, settings.metro || {});
   if (!settings.server && /^https?:$/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
-    settings.server = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+    settings.server = serviceOrigin.replace(/^http/, 'ws');
   let role = 'solo';          // solo | host | member
   // Preserve existing manual calibrations until the player opts into automatic timing.
   if (settings.autoLatency == null) settings.autoLatency = !settings.latency;

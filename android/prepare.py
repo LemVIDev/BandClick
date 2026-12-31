@@ -1,5 +1,6 @@
 """Generate Android assets from the web client and the verified, public RC6 baseline."""
 import base64
+import os
 import gzip
 import hashlib
 import re
@@ -40,6 +41,12 @@ def replace_once(src,dst):
     if page.count(src)!=1:
         sys.exit("Review Android template marker: "+src[:70])
     page = page.replace(src,dst)
+# Keep the WebView storage origin stable across APK upgrades.
+origin = os.environ.get("BANDCLICK_ORIGIN", "")
+if origin:
+    if not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+", origin):
+        sys.exit("Expected an HTTPS host without a path for BANDCLICK_ORIGIN")
+    replace_once("const serviceOrigin = location.origin;", f"const serviceOrigin = '{origin}';")
 replace_once("const androidBuild = false;", "const androidBuild = true;")
 replace_once("const BC_CONFIG=null;",re.search(r"const BC_CONFIG=\{.*?\};",old)[0])
 replace_once(re.search(r'<p class="note"><a href="https://raw.githubuser[^\n]+?</a></p>(?=<button id="tourAgain")',page)[0],"")

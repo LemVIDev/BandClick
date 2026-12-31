@@ -151,7 +151,7 @@
       time.textContent=Math.floor(video.currentTime/60)+':'+String(Math.floor(video.currentTime%60)).padStart(2,'0')
     }
     const ext=video.canPlayType('video/mp4; codecs="avc1.64001f"')?'mp4':'webm'
-    const base=androidBuild?'https://bandclick-rwdl.onrender.com':''
+    const base=androidBuild?serviceOrigin:''
     let offline=!!media.clip && !navigator.onLine
     function startVideo(){
       video.src=offline?'data:video/webm;base64,'+media.clip:base+'/tutorials/'+media.name+'.'+ext

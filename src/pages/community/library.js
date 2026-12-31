@@ -238,7 +238,7 @@
         control(top,'more','More actions for '+title,()=>{
           const {panel,item}=actions(title)
           item('link','Copy link',async()=>{
-            await navigator.clipboard.writeText(location.origin+location.pathname+'?track='+t.id)
+            await navigator.clipboard.writeText(serviceOrigin+location.pathname+'?track='+t.id)
             notify('Link copied')
           })
           if(t.owner===user?.id){

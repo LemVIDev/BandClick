@@ -83,11 +83,12 @@ async function lookup(fetcher, key, title, artist) {
 }
 
 // Per-process limits for a single free instance. The Google project must have billing disabled.
-function createFinder({key = process.env.GEMINI_API_KEY, fetcher = fetch, now = Date.now} = {}) {
+function createFinder({key = process.env.GEMINI_API_KEY, fetcher = fetch, now = Date.now, quota} = {}) {
   const cache = new Map(), pending = new Map();
   const calls = [];
   const day = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles'});
-  let date, used = 0;
+  let {date, used = 0, recent = []} = quota?.load() || {};
+  calls.push(...recent);
   return async (req, res) => {
     function send(status, body) {
       res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store'});
@@ -121,6 +122,7 @@ function createFinder({key = process.env.GEMINI_API_KEY, fetcher = fetch, now = 
       if (calls.length >= 5 || used >= 100) return send(429, {reason:'quota'});
       calls.push(time);
       used++;
+      quota?.save({date, used, recent:calls});
       pending.set(id, lookup(fetcher, key, title, artist).then(data => {
         if (data.article || data.tempos.length || data.duration) {
           if (cache.size >= 100) cache.delete(cache.keys().next().value);

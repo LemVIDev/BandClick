@@ -7,7 +7,7 @@
     activeRequest = controller;
     const timer = setTimeout(() => controller.abort(), 35000);
     try {
-      const response = await fetch('/api/song-finder', {
+      const response = await fetch(serviceOrigin + '/api/song-finder', {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,
         body:JSON.stringify({title:searchTitle.value.trim(), artist:searchArtist.value.trim()})
       });

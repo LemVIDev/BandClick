@@ -10,14 +10,14 @@
     }
   }
 
-  function connect() {
+  function connect(joinCode = '') {
     return new Promise((resolve, reject) => {
       const url = sessionServer;
       if (!url) { msg('Open BandClick online or scan a host QR code to join.'); return reject(); }
       disconnectSocket();
       if (typeof url !== 'string' && !localPort) { msg('Local sessions need the updated Android app.'); return reject(); }
       let ws;
-      try { ws = typeof url === 'string' ? new WebSocket(url) : new LocalLink(url); } catch (e) { msg('Could not connect. Try again.'); return reject(); }
+      try { ws = typeof url === 'string' ? new WebSocket(url + (joinCode ? '/session/join/' + encodeURIComponent(joinCode) : '/session/new')) : new LocalLink(url); } catch (e) { msg('Could not connect. Try again.'); return reject(); }
       net.ws = ws; net.samples = [];
       // Collect a few independent samples before creating/joining. This also
       // prevents a late joiner from seeking with a zero or stale clock offset.
@@ -104,7 +104,7 @@
   function rejoin() {
     if (!net.wantCode || role !== 'member') return;
     if(localMode&&++retryLocal>3){leave();msg('Disconnected. Scan again.');return}
-    connect().then(() => send({ t: 'join', code: net.wantCode })).catch(() => {
+    connect(net.wantCode).then(() => send({ t: 'join', code: net.wantCode })).catch(() => {
       if (net.wantCode && role === 'member') net.retry = setTimeout(rejoin, localMode?1000:3000);
     });
   }
@@ -146,7 +146,7 @@
     code = (code || '').toUpperCase().trim();
     if (!localMode && code.length !== 4) return msg('Enter the 4-letter code');
     msg('Joining…'); net.wantCode = code;
-    connect().then(() => send({ t: 'join', code })).catch(() => {});
+    connect(code).then(() => send({ t: 'join', code })).catch(() => {});
   }
   $('joinBtn').addEventListener('click', () => joinWith($('codeInput').value));
   function leave() {

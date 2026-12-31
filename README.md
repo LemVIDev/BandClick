@@ -10,7 +10,7 @@ BandClick can mix the click, voice and a selected backing file on each device. F
 
 ## Running the server
 
-Run the server with Node 18 or newer. Install dependencies with `npm install` and run `npm start`. The default port is 8080. Set `PORT` to use a different one. Run the timing and Song Finder tests with `node --test`.
+See [Cloudflare staging and rollback](CLOUDFLARE.md) for the optimized build. Run the fallback server with Node 22.12 or newer. Install dependencies with `npm install` and run `npm start`. The default port is 8080. Set `PORT` to use a different one. Run the timing and Song Finder tests with `node --test`.
 
 ## Stage view
 
