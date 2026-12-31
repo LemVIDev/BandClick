@@ -1,0 +1,54 @@
+  <section id="tab-songs" class="tab">
+    <details id="song-finder">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+        Song finder
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <form id="finderForm">
+        <label>Song title
+          <input id="finderTitle" type="text" placeholder="Enter a track name" maxlength="160" required>
+        </label>
+        <label>Artist or version <small>Optional</small>
+          <input id="finderArtist" type="text" placeholder="Artist, studio version, radio edit…" maxlength="160">
+        </label>
+        <button type="button" id="lookup" class="big go">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+          Find song
+        </button>
+        <div class="import-row">
+          <button type="button" id="scanImage" class="wide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m3 17 4-4 4 4 5-6 5 5"/></svg>
+            Import screenshot
+          </button>
+          <button class="import-help" type="button" aria-label="How to import a screenshot" aria-haspopup="dialog" aria-controls="scanGuide"><span aria-hidden="true">?</span></button>
+        </div>
+        <input hidden type="file" accept="image/*" id="scanFile" multiple aria-label="Song timing screenshot">
+        <p class="note" id="lookupNote">Find song checks Apple Music, Wikipedia and Wikidata. Gemini can help review article text. Screenshot import works offline on this device.</p>
+        <div class="finder-timing">
+          <label>BPM<input id="finderBpm" type="number" inputmode="numeric" min="20" max="400" required placeholder="120"></label>
+          <label>Beats per bar<input id="finderBeats" type="number" inputmode="numeric" min="1" max="32" value="4" required></label>
+          <label>Note value<select id="finderDen"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+        </div>
+        <div class="finder-row format">
+          <label for="finderParts">Song parts</label>
+          <select id="finderMode" aria-label="Part format">
+            <option value="bars">Bar counts</option>
+            <option value="times">Timestamps</option>
+          </select>
+        </div>
+        <textarea id="finderParts" maxlength="6000" rows="4" required aria-describedby="finderHint" spellcheck="false"></textarea>
+        <p class="note" id="finderHint"></p>
+        <div id="finderResult" aria-live="polite"></div>
+        <button type="submit" class="big go" id="finderSave">Save as new song</button>
+      </form>
+    </details>
+    <div class="toolbar">
+      <button id="newSong" type="button">New song</button>
+      <button id="dupSong" type="button">Duplicate</button>
+      <button id="delSong" type="button" class="danger">Delete</button>
+    </div>
+    <div id="editor"></div>
+  </section>
+
+  <!-- TUNER -->

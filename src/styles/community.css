@@ -1,0 +1,72 @@
+
+    #communityLibrary{width:min(100%,660px);max-width:100%;height:min(92dvh,920px);max-height:100dvh;padding:0;border-radius:24px;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin}
+    #communityLibrary::backdrop,.lib-more::backdrop{background:#050605bf;backdrop-filter:blur(5px)}
+    @media(max-width:600px){#communityLibrary{height:100dvh;border-radius:0;border:none!important}}
+    #communityLibrary button,.lib-more button{background:none;margin:0!important;min-height:42px;padding:0;border-radius:9px;color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 14px var(--font)}
+    #communityLibrary button:hover,.lib-more button:hover{background:var(--surface-2)}
+    .lib-head,.lib-tools,.lib-nav,.lib-top,.lib-foot,.lib-caption,.lib-meta,.lib-line{display:flex;align-items:center}
+    .lib-head{gap:6px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+    #communityLibrary h2{font:700 21px/1.1 var(--font);margin:0;letter-spacing:-.7px;flex:1}
+    .lib-icon{display:block;width:20px;height:20px;flex:none}
+    #communityLibrary .lib-round,.lib-more .lib-round{width:42px;flex:none;color:var(--muted)}
+    #communityLibrary .lib-publish{padding:0 12px;background:var(--accent);color:var(--accent-ink);font-weight:700;border-radius:22px;min-height:38px}
+    .lib-tools{margin:14px 16px 0;gap:10px}
+    .lib-search{display:flex;align-items:center;flex:1;min-width:0;border-radius:14px;background:var(--surface-2);color:var(--muted);padding:0 12px}
+    #communityLibrary .lib-search input{min-width:0;width:100%;border:none;background:none;padding:0 0 0 10px;height:46px;margin:0}
+    .lib-search:focus-within{outline:1px solid var(--accent)}
+    #communityLibrary .lib-search input:focus{outline:none}
+    #communityLibrary .lib-tools .lib-round{background:var(--surface-2);height:46px;width:46px;border-radius:14px}
+    .lib-nav{margin:6px 16px 0;gap:15px;justify-content:space-between;overflow:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+    #communityLibrary .lib-nav button{white-space:nowrap;color:var(--muted);border-radius:0;border-bottom:2px solid transparent;min-height:46px;font-size:clamp(12px,3.5vw,15px)}
+    #communityLibrary .lib-nav button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+    .lib-caption{margin:8px 16px;gap:8px;justify-content:space-between;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+    #communityLibrary .lib-caption .bc-choice{width:auto;flex:none;margin:0;min-height:40px;color:var(--text);font-size:13px;padding:0 4px}
+    .lib-rows{padding:0 14px calc(24px + env(safe-area-inset-bottom))}
+    #communityLibrary article{padding:14px 14px 0;background:var(--surface);border:1px solid var(--line);border-radius:18px;margin:0 0 12px;overflow-wrap:anywhere}
+    .lib-top{gap:12px}
+    #communityLibrary .lib-art{width:62px;height:62px;position:relative;overflow:hidden;border-radius:13px;flex:none;color:white;background:var(--cover)}
+    .lib-art>svg:first-child{position:absolute;width:100%;height:100%;inset:0}
+    .lib-art .lib-icon{position:relative;background:#0a0c09c9;border:1px solid #ffffff50;padding:8px;width:36px;height:36px;border-radius:50%}
+    .lib-info{flex:1;min-width:0}
+    #communityLibrary article h3{font:700 18px/1.2 var(--font);letter-spacing:-.45px;color:var(--text);text-transform:none;margin:0}
+    .lib-artist{color:var(--muted);font-size:14px;margin:3px 0 7px}
+    .lib-meta{flex-wrap:wrap;gap:6px 11px;font:600 12px var(--numbers);color:var(--muted)}
+    .lib-meta b{color:var(--accent)}
+    #communityLibrary .lib-top .lib-round{align-self:flex-start;margin:-8px -10px 0 0!important}
+    .lib-line{font-size:13px;color:var(--muted);gap:6px;flex-wrap:wrap;margin:6px 0}
+    #communityLibrary .lib-line button{color:var(--text);font-size:13px;min-height:34px;max-width:100%;overflow-wrap:anywhere}
+    .lib-foot{border-top:1px solid var(--line);gap:12px;min-height:50px}
+    #communityLibrary .lib-foot button{font-size:13px}
+    #communityLibrary .lib-foot button:first-child{margin-right:auto!important;color:var(--muted)}
+    #communityLibrary .lib-foot .lib-round{margin-right:-8px!important}
+    #communityLibrary .lib-foot [aria-pressed=true]{color:var(--accent)}
+    .lib-parts{padding:8px 0 14px;font-size:14px}
+    .lib-parts p{white-space:pre-line;color:var(--muted)}
+    .lib-parts div{display:flex;justify-content:space-between;gap:8px;padding:7px 0}
+    .lib-parts small{white-space:nowrap;color:var(--muted)}
+    .lib-more{width:min(100%,440px);max-width:100%;max-height:85dvh;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;color:var(--text);overscroll-behavior:contain}
+    .lib-more h2{font:700 19px var(--font);flex:1;margin:0;overflow-wrap:anywhere}
+    .lib-more .lib-top{padding:0 4px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+    .lib-more>button,.lib-more>.bc-choice{width:100%;justify-content:flex-start;gap:14px;padding:0 10px;min-height:50px;font-size:16px}
+    .lib-more>button svg{color:var(--muted)}
+    .lib-more>.bc-choice{justify-content:space-between;border:none}
+    .lib-more>button.danger,.lib-more>button.danger svg{color:var(--danger)}
+    .lib-more small{display:block;color:var(--muted);line-height:1.5;margin:14px 10px}
+    .lib-more.accountMenu{padding:16px 18px 12px;border-radius:24px;box-shadow:0 20px 70px #0009}
+    .accountMenu .lib-top{border:0;margin:0;padding:0 0 0 3px;align-items:center}
+    .accountMenu .lib-top .lib-round{border-radius:50%;background:var(--surface-2);min-height:36px;width:36px}
+    .accountIdentity{display:flex;align-items:center;gap:14px;padding:22px 3px}
+    .accountAvatar{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:750 22px var(--font);letter-spacing:-1px}
+    .accountIdentity strong{display:block;font:700 21px/1.2 var(--font);overflow-wrap:anywhere}
+    .accountIdentity span{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere;margin-top:5px}
+    .accountMenu .accountRows{background:var(--surface-2);border-radius:16px;padding:0 14px}
+    .accountMenu .accountRows button{width:100%;min-height:56px;justify-content:flex-start;gap:13px;font:600 15px var(--font);border-radius:0}
+    .accountMenu .accountRows button+button{border-top:1px solid var(--line-strong)}
+    .accountMenu .accountRows button svg{color:var(--accent)}
+    .accountMenu .accountRows button:after{content:"";margin:0 5px 0 auto;width:7px;height:7px;border:solid var(--muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+    .accountMenu .accountRows button:hover{color:var(--accent)}
+    .accountMenu>button.signOut{justify-content:center;color:var(--danger);margin-top:10px!important;font-size:15px;gap:9px}
+    .accountMenu>button.signOut svg{color:inherit}
+    .accountMenu small{margin:15px 4px 6px}
+    .lib-empty{padding:32px 12px;text-align:center;color:var(--muted)}
+    @media(max-width:360px){#communityLibrary h2{font-size:18px}.lib-nav{gap:10px}.lib-foot{gap:6px}.lib-head{padding-inline:6px}}

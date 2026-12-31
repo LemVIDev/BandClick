@@ -1,0 +1,23 @@
+
+    #editor[hidden],#mySongs [hidden],#mySongs[hidden]{display:none!important}
+    .songNav,.localCaption,.localRow,.localCommands,.localMeta{display:flex;align-items:center}
+    .songNav{border-bottom:1px solid var(--line);margin:-10px 0 16px}
+    .songNav button,#mySongs button{margin:0!important;padding:0;background:none}
+    .songNav button{flex:1;border-radius:0;font-size:14px;color:var(--muted);min-height:46px;border-bottom:2px solid transparent}
+    .songNav button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+    #mySongs input[type=search]{width:100%;height:44px;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:13px;padding:0 14px;font:16px var(--font)}
+    .localCaption{justify-content:space-between;color:var(--muted);font-size:13px;margin:3px 0}
+    .localCaption .bc-choice{width:auto;border:0;font-size:13px;padding-right:4px!important}
+    #mySongs article{border-radius:18px;border:1px solid var(--line);background:var(--surface);margin-bottom:10px;padding:0 12px}
+    .localRow{gap:12px;min-height:90px}
+    #mySongs .lib-art{position:relative;overflow:hidden;flex:none;width:56px;height:56px;display:grid;place-items:center;background:var(--cover);border-radius:13px}
+    #mySongs .localTitle{flex:1;min-width:0;text-align:left;display:grid;gap:3px;padding:12px 0;color:var(--muted);font:14px var(--font);overflow-wrap:anywhere}
+    .localTitle strong{font-size:17px;color:var(--text)}
+    .localTitle[aria-expanded=false] strong:after{content:'⌄';float:right;color:var(--muted)}
+    .localMeta{gap:4px 10px;flex-wrap:wrap;font:600 12px var(--numbers);margin-top:3px}
+    .localMeta b,.localCommands button:nth-child(3){color:var(--accent)}
+    #mySongs .localEdit{background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;align-self:flex-start;min-height:36px;padding:0 14px;margin-top:14px!important}
+    .localCommands{border-top:1px solid var(--line);padding:8px 0}
+    .localCommands button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;min-height:54px}
+    .localCommands button:last-child{color:var(--danger)}
+    @media(max-width:370px){.localRow{gap:8px}#mySongs .lib-art{width:44px;height:44px}.localMeta{gap:4px;font-size:11px}#mySongs .localEdit{padding:0 9px}.localCommands button{font-size:11px}}

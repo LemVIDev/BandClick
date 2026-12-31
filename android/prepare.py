@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import re
 import sys
+import subprocess
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -33,7 +34,7 @@ with zipfile.ZipFile(baseline) as z:
     for name in z.namelist():
         if name.startswith("assets/ocr/") and not name.endswith(".gz"):
             z.extract(name, assets.parent)
-page = (here.parent/"index.html").read_text()
+page = subprocess.check_output(["node", str(here.parent/"scripts/compose.cjs")]).decode()
 def replace_once(src,dst):
     global page
     if page.count(src)!=1:

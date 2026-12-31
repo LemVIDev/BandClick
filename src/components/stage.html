@@ -1,0 +1,56 @@
+<div id="flash" class="flash"></div>
+
+<svg aria-hidden="true" class="hide" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4M6 6v12M10 2v20M14 7v10M18 5v14M22 10v4"/></symbol>
+    <symbol id="loopIcon" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v1m4 11-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-1"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><path d="M12 19.5v-1a5.5 5.5 0 0 0-11 0v1 M9.7 7.4a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0M20.2 7.4a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0M15 13.5a5.5 5.5 0 0 1 7 5.3v.7"/></symbol>
+    <symbol id="cover" viewBox="0 0 60 60">
+      <rect width="60" height="60" fill="#d1fb58"/>
+      <path stroke="#131710" stroke-width="1.6" d="M-3 40Q15 1 28 25T64 5 M-3 41.5Q15 4 28 27T64 8 M-3 43Q15 7 28 29T64 11 M-3 44.5Q15 10 28 31T64 14 M-3 46Q15 13 28 33T64 17 M-3 47.5Q15 16 28 35T64 20 M-3 49Q15 19 28 37T64 23 M-3 50.5Q15 22 28 39T64 26 M-3 52Q15 25 28 41T64 29 M-3 53.5Q15 28 28 43T64 32 M-3 55Q15 31 28 45T64 35 M-3 56.5Q15 34 28 47T64 38 M-3 58Q15 37 28 49T64 41 M-3 59.5Q15 40 28 51T64 44 M-3 61Q15 43 28 53T64 47 M-3 62.5Q15 46 28 55T64 50 M-3 64Q15 49 28 57T64 53 M-3 65.5Q15 52 28 59T64 56"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section id="stage" class="stage hide" role="dialog" aria-modal="true" aria-label="Stage">
+  <div class="stage-head">
+    <button id="stClose" class="brand" type="button" aria-label="Minimize stage" title="Minimize stage">
+      <svg class="mark" aria-hidden="true"><use href="#wave"/></svg>BandClick
+      <svg class="down" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>
+    </button>
+    <span id="stStatus" class="session">Solo</span>
+  </div>
+  <div class="track">
+    <svg class="art" aria-hidden="true"><use href="#cover"/></svg>
+    <div class="songtext">
+      <div id="stSong" class="songtitle"></div>
+      <div id="stPosition" class="meta"></div>
+    </div>
+    <button id="stLoop" type="button" class="loop" aria-pressed="false" aria-label="Loop current part" title="Loop current part">
+      <svg aria-hidden="true"><use href="#loopIcon"/></svg>
+    </button>
+  </div>
+  <div id="stParts" class="stparts" role="group" aria-label="Song progress"></div>
+  <div class="hero">
+    <div class="eyebrow" id="stLabel">Now playing</div>
+    <div id="stCount" class="stcount"></div>
+    <div id="stPart" class="stpart"></div>
+    <div class="upnext">
+      <strong id="stBar"></strong>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+      <span id="stNext"></span>
+    </div>
+  </div>
+  <div id="stDots" class="stdots"></div>
+  <div class="stinfo">
+    <div><b id="stBpm"></b>BPM</div><i></i><div><b id="stSig"></b>Time</div>
+  </div>
+  <div id="stControls" class="transport">
+    <button id="stPrev" class="track-jump" type="button" aria-label="Previous part"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L9 12l10 7zM5 5v14"/></svg></button>
+    <button id="stMinus" type="button" aria-label="Slower"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button id="stStop" class="stop" type="button">Stop</button>
+    <button id="stPlus" type="button" aria-label="Faster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="stNextPart" class="track-jump" type="button" aria-label="Next part"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
+  </div>
+  <div id="stFollowing" class="hide">Following the host</div>
+</section>

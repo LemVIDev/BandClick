@@ -1,0 +1,89 @@
+<dialog id="coach" aria-labelledby="coachTitle" aria-describedby="coachText">
+  <div id="spot"></div>
+  <section id="coachCard">
+    <header><button id="topics">Topics</button><button id="skipTour">Skip</button></header>
+    <div id="coachLine"><i></i></div>
+    <svg id="coachLogo" viewBox="0 0 108 108" aria-hidden="true">
+      <defs><linearGradient id="limeMint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#e1ff6e"/><stop offset="1" stop-color="#58ffa3"/></linearGradient></defs>
+      <g stroke="url(#limeMint)" stroke-linecap="round" stroke-width="9">
+        <rect x="14" y="46" width=".15" height="16" rx=".07" stroke-linejoin="round"/><rect x="30" y="30" width=".15" height="48" rx=".07" stroke-linejoin="round"/>
+        <rect x="46" y="14" width=".15" height="80" rx=".07" stroke-linejoin="round"/><rect x="62" y="34" width=".15" height="40" rx=".07" stroke-linejoin="round"/>
+        <rect x="78" y="26" width=".15" height="56" rx=".07" stroke-linejoin="round"/><rect x="94" y="46" width=".15" height="16" rx=".07" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <div aria-live="polite" aria-atomic="true"><h2 id="coachTitle"></h2><p id="coachText"></p></div>
+    <div id="chapters"></div>
+    <footer><button id="back">Back</button><button class="go" id="forward" autofocus>Next</button></footer>
+  </section>
+</dialog>
+
+<dialog class="help-guide" id="hostGuide" aria-labelledby="hostGuideTitle">
+  <h2 id="hostGuideTitle">How to host a session</h2>
+  <ol id="localGuide">
+    <li>Turn on a trusted hotspot in phone settings. Connect the other phones to it and choose Stay connected if Android warns there is no internet.</li>
+    <li>Check the network shown. In Advanced network settings, tap Refresh or use Next to select another address.</li>
+    <li>Host a local session. Have members open Band → Local and scan your QR or enter your address and six digits.</li>
+    <li>Keep the app open. On Play choose a song and tap Start. Leave session ends the connection.</li>
+  </ol>
+  <ol id="onlineGuide">
+    <li>On one phone, tap <strong>Host session</strong>. A QR code and a four-letter code will appear.</li>
+    <li>On each other phone, open <strong>Band</strong>. Tap <strong>Scan QR code</strong> or enter the four letters and tap <strong>Join</strong>.</li>
+    <li>Once everyone has joined, open <strong>Play</strong> on the host phone. Choose a song or the metronome and tap <strong>Start</strong>. Each phone plays the click in sync.</li>
+    <li>To end the session for everyone, tap <strong>Leave session</strong> on the host phone under <strong>Band</strong>.</li>
+  </ol>
+  <p class="note">Share the code only with your band. Members receive the song you play and cannot browse your saved library.</p>
+  <form method="dialog"><button type="submit" class="go wide">Got it</button></form>
+</dialog>
+
+<dialog class="help-guide" id="scanGuide" aria-labelledby="scanGuideTitle">
+  <h2 id="scanGuideTitle">How to import a screenshot</h2>
+  <ol>
+    <li>Search Google for <strong>"song name" by "artist" bpm and bars per part</strong>.<div id="scanExample"></div></li>
+    <li>Capture the tempo, meter and full list in one clear screenshot. A scrolling screenshot works for long songs. Keep both columns visible, like <strong>Intro — 8 bars</strong>.</li>
+    <li>Tap <strong>Import screenshot</strong> and choose the image. Check the tempo, repeats and bar counts, then tap <strong>Add to songs</strong>.</li>
+  </ol>
+  <p class="note">BandClick reads the image on this device. Your saved song stays in this browser.</p>
+  <form method="dialog"><button type="submit" class="go wide">Got it</button></form>
+</dialog>
+
+<dialog id="answer" aria-labelledby="answerHeading">
+  <div class="answer-head finder-row">
+    <h2 id="answerHeading">Song details</h2>
+    <button id="dismissAnswer" class="iconbtn ghost" type="button" aria-label="Close song details"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  </div>
+  <div class="answer-body">
+    <div id="findCommunity"></div><p id="answerStatus" role="status" class="note"></p>
+    <progress class="hide" id="readProgress" max="1" aria-label="Reading screenshot"></progress>
+    <div id="answerData" class="hide">
+      <div class="answer-song">
+        <input type="text" id="answerTitle" maxlength="160" required placeholder="Song title" aria-label="Song title">
+        <input type="text" id="answerArtist" maxlength="160" placeholder="Artist or version" aria-label="Artist or version">
+      </div>
+      <div class="answer-stats">
+        <label>BPM<input type="number" id="answerBpm" inputmode="numeric" required min="20" max="400" placeholder="Unknown"></label>
+        <label>Meter<input type="text" id="answerMeter" maxlength="5" required placeholder="Unknown" autocomplete="off" aria-label="Time signature"></label>
+        <div>Total bars<strong id="answerTotal">Unknown</strong></div>
+      </div>
+      <p id="answerDuration" class="note" aria-live="polite"></p>
+      <div id="choices"></div>
+      <div class="answer-row heading"><i></i><span>Section</span><span>Bars</span></div>
+      <div id="answerRows"></div>
+      <p class="note" id="unknownParts">Section lengths unknown</p>
+      <button type="button" class="ghost" id="addAnswerRow">+ Add section</button>
+      <div id="songSources"></div>
+    </div>
+    <div id="otherWays" class="hide">
+      <div class="import-row">
+        <button id="scanInstead" type="button" class="wide">Import screenshot</button>
+        <button class="import-help" type="button" aria-label="How to import a screenshot" aria-haspopup="dialog" aria-controls="scanGuide"><span aria-hidden="true">?</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="answerFoot" class="hide">
+    <p id="answerError" class="note" role="alert"></p>
+    <div class="finder-row">
+      <button type="button" id="answerEdit">Edit in finder</button>
+      <button type="button" class="go" id="answerSave">Add to songs</button>
+    </div>
+  </div>
+</dialog>

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 // Exercise the same inline timeline used by the browser and offline app.
-const page = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+const page = require('../scripts/compose.cjs')();
 const source = page.split('// Pure click-timeline logic:')[1].split('\n').slice(1).join('\n').split('</script>')[0];
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(source, sandbox);

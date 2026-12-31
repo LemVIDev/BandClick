@@ -1,0 +1,42 @@
+select[data-enhanced]{display:none!important}
+button.bc-choice{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;width:100%;min-width:0;min-height:46px;border:1px solid var(--line);background:var(--surface-2);text-align:left;font:500 16px var(--font);color:var(--text)}
+.bc-choice span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bc-choice:not(:disabled)::after{content:"";flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
+label>.bc-choice{margin-top:6px}
+label.inline .bc-choice{width:auto;min-width:100px;margin:0}
+#editor>.bc-choice{margin-top:12px}
+#songSelect+.bc-choice{font:700 21px/1.17 var(--font);letter-spacing:-.8px;background:none;border:0;padding:0;min-height:32px;opacity:1}
+#songSelect+.bc-choice span{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:visible}
+#songSelect+.bc-choice>span{flex:1}
+@keyframes songSway{
+  0%,14%{transform:translateX(0)}
+  86%,100%{transform:translateX(var(--travel))}
+}
+@media (prefers-reduced-motion:no-preference){
+  body:not(.reduce5) #songSelect+.bc-choice>span{overflow:hidden}
+  body:not(.reduce5) #songSelect+.bc-choice .songLine{width:max-content;white-space:nowrap}
+  .songLine.sway{animation:songSway var(--sway-time) linear infinite alternate}
+}
+#songSelect+.bc-choice small{display:block;margin-top:3px;color:var(--muted);font:500 15px/1.3 var(--font);letter-spacing:normal}
+#finderMode+.bc-choice{width:auto;color:var(--accent);background:none;border:0;padding:0;font-size:14px}
+#communityLibrary{background:var(--bg)!important;border-color:var(--line-strong)!important;color:var(--text)!important}
+#communityLibrary .bc-choice{margin:6px 0}
+#communityLibrary input{font:500 16px var(--font);border:1px solid var(--line-strong);border-radius:12px;background:var(--surface-2);color:var(--text);padding:10px 12px}
+#bcPicker{width:min(100%,460px);max-width:100%;max-height:82dvh;margin:auto;padding:18px 14px;border:1px solid var(--line-strong);border-radius:24px;background:var(--surface);color:var(--text);box-shadow:0 16px 70px #0009}
+#bcPicker[open]{display:flex;flex-direction:column;gap:12px}
+#bcPicker::backdrop{background:#050605b8;backdrop-filter:blur(4px)}
+#bcPicker .bc-heading{display:flex;align-items:center;gap:12px;padding:0 4px}
+#bcPicker h2{font:700 21px/1.2 var(--font);letter-spacing:-.6px;margin:0;flex:1}
+#bcPicker svg{width:26px;height:26px;stroke:var(--accent);stroke-width:2.8;stroke-linecap:round}
+#bcPicker .bc-close{border-radius:50%;width:42px;height:42px;min-height:42px;padding:0;font-size:24px;line-height:1;color:var(--muted)}
+#bcPicker input{width:100%;padding:12px 14px;border:1px solid var(--line-strong);background:var(--bg);border-radius:12px;color:var(--text);font:16px var(--font)}
+#bcOptions{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:4px;padding:3px}
+#bcOptions button{display:flex;align-items:center;gap:14px;background:transparent;text-align:left;min-height:54px;padding:12px 14px;font:500 16px/1.35 var(--font);overflow-wrap:anywhere}
+#bcOptions button:hover{background:var(--hover)}
+#bcOptions button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+#bcOptions button[aria-pressed=true]::after{content:"";margin-left:auto;flex:none;width:7px;height:14px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-2px)}
+#bcOptions p{color:var(--muted);padding:0 10px;line-height:1.5}
+@media(prefers-reduced-motion:no-preference){
+ #bcPicker[open]{animation:bc-appear .18s ease-out}
+ @keyframes bc-appear{from{transform:scale(.98);opacity:0}}
+}

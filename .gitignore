@@ -12,3 +12,7 @@ android/local.properties
 owner-only/
 signing-password.txt
 .env*
+
+dist/
+.wrangler/
+.dev.vars*

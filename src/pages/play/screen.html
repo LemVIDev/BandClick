@@ -1,0 +1,69 @@
+  <section id="tab-play" class="tab on">
+    <div id="modeSwitch" class="seg" role="tablist" aria-label="Mode">
+      <button type="button" id="modeSongs" class="on" role="tab">Songs</button>
+      <button type="button" id="modeMetro" role="tab">Metronome</button>
+    </div>
+
+    <div id="songsTop" class="track">
+      <svg class="art" aria-hidden="true"><use href="#cover"/></svg>
+      <div class="songtext">
+        <select id="songSelect" aria-label="Song"></select>
+        <div id="songInfo" class="meta"></div>
+      </div>
+      <label id="loopButton" class="loop" title="Loop current part">
+        <input type="checkbox" id="loopChk" aria-label="Loop current part">
+        <svg aria-hidden="true"><use href="#loopIcon"/></svg>
+      </label>
+    </div>
+
+    <div id="metroTop" class="hide">
+      <div class="bpmbox">
+        <button type="button" id="bpmMinus" class="step" aria-label="Slower"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <div class="bpmval"><input id="bpmInput" type="number" inputmode="numeric" min="20" max="400" aria-label="Tempo in BPM"><small>BPM</small></div>
+        <button type="button" id="bpmPlus" class="step" aria-label="Faster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <input type="range" id="bpmSlider" min="20" max="400" step="1" aria-label="Tempo">
+    </div>
+    <div class="now">
+      <div class="idle-copy">
+        <div class="eyebrow" id="nowLabel">First part</div>
+        <div id="nowSection">Ready</div>
+        <div id="nowInfo"></div>
+        <div id="nextUp"></div>
+      </div>
+      <div id="beatDots" class="dots"></div>
+    </div>
+
+    <div class="play-controls">
+      <button id="playBtn" class="big go" type="button">Start</button>
+      <button id="openStage" class="hide" type="button">Stage</button>
+    </div>
+
+    <div id="metroPane" class="hide">
+      <button type="button" id="metroTap" class="wide">Tap tempo</button>
+      <h3>Time and feel</h3>
+      <div class="panel">
+        <div class="grid2">
+          <label>Beats per bar <input id="metroBeats" type="number" inputmode="numeric" min="1" max="32"></label>
+          <label>Note value <select id="metroDen"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
+          <label class="span2">Count-in <select id="metroCountIn"><option value="0">None</option><option value="1">1 bar, with 3-2-1 countdown</option><option value="2">2 bars</option></select></label>
+          <label class="span2">Subdivision <select id="metroSub"><option value="1">Quarter notes</option><option value="2">Eighths</option><option value="3">Triplets</option><option value="4">Sixteenths</option></select></label>
+        </div>
+        <label class="check bare"><input type="checkbox" id="metroAccent"> Accent beat 1</label>
+      </div>
+    </div>
+
+    <div id="songOpts" class="panel rows">
+      <label class="inline">Count-in
+        <select id="countIn"><option value="0">None</option><option value="1">1 bar</option><option value="2" selected>2 bars</option></select>
+      </label>
+    </div>
+    <div id="followNote" class="note hide">Following the host. Only the host can start, stop or jump.</div>
+
+    <div id="songSections">
+      <h3>Parts <small id="partTip">Tap a part to start from it</small></h3>
+      <div id="sectionList" class="list"></div>
+    </div>
+  </section>
+
+  <!-- SONGS -->

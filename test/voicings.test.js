@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const vm=require('node:vm')
-const page=require('fs').readFileSync(require.resolve('../index.html'),'utf8')
+const page=require('../scripts/compose.cjs')()
 const lab=vm.runInNewContext(page.slice(page.indexOf('const guitarLab='),page.indexOf('const labTypes='))+';guitarLab')
 test('guitar variations contain the selected tones, allowing a missing fifth in seventh and sixth shapes',()=>{
   assert.equal(lab.TYPES.length,14)

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {documentPolicy, protectResponse} = require('../security');
-const page = fs.readFileSync(require.resolve('../index.html'),'utf8');
+const page = require('../scripts/compose.cjs')();
 
 test('policy covers the final app scripts and pinned Community library', () => {
   const policy = documentPolicy(page);

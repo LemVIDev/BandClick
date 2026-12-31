@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
-const page = require('node:fs').readFileSync(require.resolve('../index.html'),'utf8')
+const page = require('../scripts/compose.cjs')()
 const types = vm.runInNewContext(page.slice(page.indexOf('const guitarLab='),page.indexOf('const labTypes='))+';guitarLab.TYPES')
 const deck = vm.runInNewContext(page.slice(page.indexOf('function earDeck5'),page.indexOf('function ear5('))+';earDeck5')
 for(const chords of [false,true]){

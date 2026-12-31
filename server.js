@@ -8,19 +8,10 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 8080;
 const integrate = require('./community/inject');
 const {documentPolicy, protectResponse} = require('./security');
-const PAGE = path.join(__dirname, 'index.html');
+const page = integrate(require('./scripts/compose.cjs')()).toString();
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
-// Only serve the files needed for on-device OCR. Images never leave the phone.
-const scanner = new Map([
-  ['tesseract.min.js', 'tesseract.js/dist/tesseract.min.js'],
-  ['worker.min.js', 'tesseract.js/dist/worker.min.js'],
-  ['eng.traineddata.gz', '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'],
-]);
-for (const variant of ['', '-simd', '-relaxedsimd']) {
-  const name = 'tesseract-core' + variant + '-lstm.wasm.js';
-  scanner.set(name, 'tesseract.js-core/' + name);
-}
+const scanner=require('./scripts/scanner.cjs');
 
 // Tutorials are fetched only when playback starts. Support seeking in mobile players.
 function serveTutorial(req, res) {
@@ -97,13 +88,9 @@ const server = http.createServer((req, res) => {
     stream.pipe(res);
     return;
   }
-  fs.readFile(PAGE, (err, data) => {
-    if (err) { res.writeHead(500); return res.end('index.html missing'); }
-    const page = integrate(data).toString();
-    res.setHeader('Content-Security-Policy', documentPolicy(page));
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(page);
-  });
+  res.setHeader('Content-Security-Policy', documentPolicy(page));
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(page);
 });
 
 const wss = new WebSocketServer({ server });

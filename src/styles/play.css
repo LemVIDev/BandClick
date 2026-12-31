@@ -1,0 +1,74 @@
+/* ---------- play and stage ---------- */
+.seg { display: flex; gap: 2px; padding: 4px; margin: 0 0 22px; background: var(--surface-2); border-radius: 15px; }
+.seg button { flex: 1; border-radius: 12px; background: transparent; color: var(--muted); font-size: 15px; padding: 0 8px; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 750; }
+.track { display: flex; align-items: center; gap: 13px; }
+.art { width: 46px; height: 46px; border-radius: 9px; stroke: none; }
+.songtext { flex: 1; min-width: 0; }
+.songtitle, #songSelect { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 21px/1.17 var(--font); letter-spacing: -.8px; }
+#songSelect { border: 0; min-height: 0; background: transparent; padding: 0; width: 100%; }
+#songSelect:disabled { opacity: 1; -webkit-text-fill-color: var(--text); appearance: none; }
+.loop { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); margin: 0; padding: 0; cursor: pointer; }
+.loop svg { width: 21px; height: 21px; }
+.loop input[type=checkbox] { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border-radius: 50%; }
+.loop input::before { display: none; }
+.loop[aria-pressed=true], .loop:has(:checked) { background: var(--accent); color: var(--accent-ink); }
+.eyebrow { color: var(--accent); text-transform: uppercase; font: 800 12px/1.3 var(--font); letter-spacing: 2.65px; }
+.now { text-align: center; margin: 30px 0 16px; }
+#nowSection, .stpart, .stcount { font: 700 1em/1 var(--display); letter-spacing: -.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+#nowSection { font-size: clamp(44px, 16vw, 74px); margin: 5px 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#nowInfo, #nextUp { font: 500 15px var(--font); color: var(--muted); overflow-wrap: anywhere; }
+#nextUp:not(:empty) { margin-top: 3px; }
+.dots, .stdots { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0,1fr)); gap: 8px; }
+.dots { margin-top: 22px; }
+.dot { display: grid; place-items: center; background: var(--dot-off); color: #b0b2a8; border-radius: 13px;
+  font: 700 32px/1 var(--display); height: 58px; }
+.dots .accent:not(.lit) { color: var(--accent); background: var(--accent-soft); }
+.dot.lit { background: var(--accent); color: var(--accent-ink); }
+.dots.dense, .stdots.dense { gap: 4px; }
+.dots.dense .dot, .stdots.multi .dot { height: auto; min-height: 23px; border-radius: 6px; font-size: clamp(15px, 5vw, 24px); }
+.stdots.dense:not(.multi) .dot { font-size: clamp(20px, 7vw, 40px); }
+.flash { position: fixed; inset: 0; box-shadow: inset 0 0 75px 12px var(--accent); opacity: 0; pointer-events: none; z-index: 80; transition: opacity .08s; }
+.flash.on { opacity: .3; }
+.play-controls { display: flex; gap: 12px; }
+#playBtn { flex: 1; }
+#playBtn, #stStop { display: inline-flex; justify-content: center; align-items: center; gap: 10px; font-size: 20px; font-weight: 750; letter-spacing: -.5px; }
+#playBtn.go::before, #playBtn.stop::before, #stStop::before { content: ''; width: 16px; height: 16px; background: currentColor; border-radius: 3px; }
+#playBtn.go::before { clip-path: polygon(12% 0, 100% 50%, 12% 100%); }
+#openStage { padding: 0 18px; }
+#tab-play.metro .bpmbox { margin-top: 25px; }
+#tab-play.metro .now { margin-top: 0; }
+.metro .idle-copy { display: none; }
+#tab-play.metro #metroPane { margin-top: 18px; }
+#tab-play.metro #bpmSlider { margin-bottom: 0; }
+#followNote { margin: 16px 0; text-align: center; }
+
+@media (max-width: 400px) {
+  .edsec .grid label:nth-child(n+3) { grid-column: 1/-1; }
+  .joinrow input::placeholder { font-size: 13px; letter-spacing: 0; }
+}
+/* ---------- parts list ---------- */
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.sec { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 6px 8px 6px 16px; cursor: pointer; }
+.sec + .sec { border-top: 1px solid var(--line); }
+.sec:hover { background: var(--surface-2); }
+.sec b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.secbars { font: 500 13px var(--mono); color: var(--muted); white-space: nowrap; }
+.sec button { width: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; background: transparent; border-color: transparent; color: var(--muted); }
+.sec button svg { width: 18px; height: 18px; }
+.sec.cur { background: var(--accent-soft); }
+.sec.cur b { color: var(--accent); font-weight: 600; }
+.sec.cur button { color: var(--accent); }
+
+/* ---------- metronome pane ---------- */
+.bpmbox { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 4px; }
+.step { width: 60px; height: 60px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 14px; }
+.step svg { width: 26px; height: 26px; }
+.bpmval { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.bpmval input { width: 100%; max-width: 3.4em; min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; text-align: center;
+  font: 700 clamp(56px, 19vw, 92px)/1 var(--numbers); color: var(--text); letter-spacing: -.03em; }
+.bpmval input:focus-visible { outline-offset: 4px; border-radius: 6px; }
+.bpmval small { margin-top: 6px; font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--muted); }
+#bpmSlider { margin: 14px 0 14px; }
+#metroPane #metroTap { margin-top: 0; }

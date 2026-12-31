@@ -1,0 +1,83 @@
+  <section id="tab-band" class="tab">
+    <style>
+      .bandTabs{display:flex;border-bottom:1px solid var(--line);margin-top:10px}
+      .bandTabs button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted)}
+      .bandTabs button[aria-pressed=true]{color:var(--accent);border-color:currentColor;opacity:1}
+      #localBind{margin-bottom:14px}
+      #networkName{display:block;font-size:18px;overflow-wrap:anywhere;margin:4px 0 10px}
+      #networkStatus{font-size:13px;color:var(--accent)}
+      #networkSettings summary{font-size:14px;color:var(--muted);cursor:pointer;padding:9px 0}
+      #networkFeedback{font-size:13px;color:var(--muted)}
+      #networkFeedback:not(:empty){margin:8px 0}
+      #localBind .joinrow button{padding:0 10px;color:var(--accent);font-size:13px}
+      #joinIP{margin-top:12px}
+      #localAddress{color:var(--accent);text-align:center;font-variant-numeric:tabular-nums}
+    </style>
+    <div class="bandTabs"><button id="localTab">Local</button><button id="onlineTab">Online</button></div>
+    <p class="note" id="bandHint"></p>
+    <h3 id="hostTitle">Host a session</h3>
+    <div class="panel">
+      <div id="localBind">
+        <div id="networkStatus">Local network</div>
+        <strong id="networkName" dir="auto">Checking network…</strong>
+        <button id="showWifi" class="hide">Show Wi-Fi name</button>
+        <details id="networkSettings">
+          <summary>Advanced network settings</summary>
+          <label for="bindIP">This phone’s hotspot or Wi-Fi address</label>
+          <div class="joinrow" style="display:flex"><input id="bindIP" placeholder="Turn on hotspot" inputmode="decimal" style="min-width:0;flex:1">
+          <button id="nextIP" class="hide">Next</button><button id="refreshIP">Refresh</button></div>
+        </details>
+        <div id="networkFeedback" role="status"></div>
+      </div>
+      <div id="hostActions" class="host-row">
+        <button id="hostBtn" class="big go" type="button">Host session</button>
+        <button id="hostHelp" type="button" aria-label="How to host a session" aria-haspopup="dialog" aria-controls="hostGuide"><span aria-hidden="true">?</span></button>
+      </div>
+      <div id="hostBox" class="hide">
+        <canvas id="qr"></canvas><details id="hostAddress"><summary>Address for manual join</summary><div id="localAddress"></div></details>
+        <div class="code">Session code <b id="codeText">----</b></div>
+        <p class="note center flush">Band members scan this code with their camera in BandClick.</p>
+      </div>
+    </div>
+
+    <h3 id="joinTitle">Join a session</h3>
+    <div class="panel">
+      <div id="joinActions"><button id="scanBtn" class="big" type="button">Scan QR code</button>
+      <input id="joinIP" inputmode="decimal" placeholder="Or enter host address" aria-label="Host address"><div class="joinrow">
+        <input id="codeInput" placeholder="Or type the code" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Session code">
+        <button id="joinBtn" type="button">Join</button>
+      </div>
+      <dialog id="scanBox" aria-label="Scan session QR code">
+        <video id="video" playsinline muted></video>
+        <div id="opening" role="status">Opening camera…</div><canvas id="scanCanvas" class="hide"></canvas>
+        <div class="aim"></div><div class="scanhead"><strong>Align the QR code in the frame</strong><button id="scanCancel" aria-label="Close camera">✕</button></div>
+        <div class="scanfoot"><button id="typeCode">Enter code manually</button></div>
+      </dialog>
+      </div><button id="leaveBtn" class="wide danger hide" type="button">Leave session</button>
+      <div id="bandMsg" class="note flush"></div>
+    </div>
+
+    <h3>This device</h3>
+    <div class="panel rows">
+      <label class="check"><input type="checkbox" id="clickChk" checked> Click sound</label>
+      <label class="inline">Sound
+        <select id="soundSel"><option value="click">Click</option><option value="wood">Woodblock</option><option value="beep">Beep</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="flashChk" checked> Flash on beat 1</label>
+      <label class="check"><input type="checkbox" id="vibChk"> Vibrate on beat</label>
+      <label class="check"><input type="checkbox" id="voiceChk" checked> Spoken countdown before each part</label>
+      <div class="slide">
+        <div class="row2"><button id="voiceTest" type="button">Test voice</button></div>
+        <p class="note flush" id="voiceNote">Voice and clicks share one clock. Custom names appear on Stage and use the “Next part” cue.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="autoLatency"> Match speaker timing in band sessions</label>
+      <div class="slide">
+        <label for="latency">Latency fix <span class="val"><b id="latVal">0</b> ms</span></label>
+        <input type="range" id="latency" min="-150" max="150" step="1" value="0">
+        <p class="note flush">Start at 0 ms with automatic timing. If this phone still sounds late, move right. Move left if it sounds early.</p>
+      </div>
+    </div>
+    <p class="note"><a href="https://raw.githubusercontent.com/LemVIDev/BandClick/51a0960da3275c362bf8deed4f11831d2517c1f7/BandClick.apk" target="_blank" rel="noopener">Download Android 2.0 RC13 ↗</a></p><button id="tourAgain" class="wide">App tutorial</button>
+    <div id="syncInfo" class="note"></div>
+  </section>
+</main>
