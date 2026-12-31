@@ -170,7 +170,12 @@ class MainActivity : Activity() {
             }
         }
         page.setBackgroundColor(0xff10110f.toInt())
+        CookieManager.getInstance().setAcceptThirdPartyCookies(page, false)
         page.settings.apply {
+            safeBrowsingEnabled = true
+            javaScriptCanOpenWindowsAutomatically = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false

@@ -1,0 +1,7 @@
+base-uri 'none';
+object-src 'none';
+frame-src 'none';
+form-action 'self';
+worker-src 'self';
+script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js {scripts};
+script-src-attr 'none'

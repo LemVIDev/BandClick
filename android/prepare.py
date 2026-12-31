@@ -1,4 +1,5 @@
 """Generate Android assets from the web client and the verified, public RC6 baseline."""
+import base64
 import gzip
 import hashlib
 import re
@@ -48,5 +49,16 @@ if len(items)!=3:
 for name,item in zip(["Host","Click-Track","Import"],items):
     online = re.search(r"\{poster:'[^']+',name:'"+name+r"'\}",page)[0]
     replace_once(online,item[:-1]+",name:'"+name+"'}")
+# Hash the final Android scripts after all offline substitutions.
+policy = " ".join((here.parent / "document-policy.txt").read_text().split())
+scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
+if not scripts:
+    sys.exit("Expected inline BandClick scripts")
+hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(src.encode()).digest()).decode() + "'"
+                  for src in scripts)
+policy = policy.replace("{scripts}", hashes)
+replace_once('<meta charset="utf-8">', '<meta charset="utf-8">\n'
+             '<meta name="referrer" content="no-referrer">\n'
+             f'<meta http-equiv="Content-Security-Policy" content="{policy}">')
 (assets/"index.html").write_text(page)
 print("Prepared Android client with offline tutorials and OCR.")

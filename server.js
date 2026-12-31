@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8080;
 const integrate = require('./community/inject');
+const {documentPolicy, protectResponse} = require('./security');
 const PAGE = path.join(__dirname, 'index.html');
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -60,6 +61,7 @@ function serveTutorial(req, res) {
 }
 
 const server = http.createServer((req, res) => {
+  protectResponse(res);
   const route = req.url.split('?')[0];
   if (route.startsWith('/icons/') || route === '/favicon.ico') {
     const asset = route === '/favicon.ico' ? 'bandclick-48.png' : route.slice(7);
@@ -97,8 +99,10 @@ const server = http.createServer((req, res) => {
   }
   fs.readFile(PAGE, (err, data) => {
     if (err) { res.writeHead(500); return res.end('index.html missing'); }
+    const page = integrate(data).toString();
+    res.setHeader('Content-Security-Policy', documentPolicy(page));
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(integrate(data));
+    res.end(page);
   });
 });
 
